@@ -153,10 +153,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .calday.other{opacity:.32}
 .calday.holiday{color:var(--red)}
 .calday .hname{font-size:8.5px;line-height:1.15;color:var(--red);font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.calday .todaymark{font-size:9px;line-height:1.1;color:#fff;background:var(--red);border-radius:999px;padding:1px 6px;font-weight:700}
-.calday.today .dnum{box-shadow:inset 0 0 0 2.5px var(--red);font-weight:800}
+.calday .todaymark{font-size:9px;line-height:1.1;color:#fff;background:#007aff;border-radius:999px;padding:1px 6px;font-weight:700}
+.calday.today .dnum{box-shadow:inset 0 0 0 2.5px #007aff;font-weight:800}
 .calday.selected .dnum{background:var(--text);color:var(--bg)}
-.calday.today.selected .dnum{background:var(--red);color:#fff;box-shadow:none}
+.calday.today.selected .dnum{background:#007aff;color:#fff;box-shadow:none}
 .calinfo{text-align:center;font-size:14px;color:var(--muted);margin-top:10px;min-height:20px}
 .calinfo b{color:var(--text)}
 .calinfo .hol{color:var(--red);font-weight:700}
@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.36";
+const APP_VERSION="v1.1.37";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -562,14 +562,14 @@ function listHTML(){
  const anyItems=state.items.length>0;
  const t=totals();
  let h='<header class="top"><div class="headinner">'
-  +'<div class="verrow"><span class="vertext">買い物メモ '+APP_VERSION+"</span>"
+  +'<div class="verrow"><span><span class="vertext">買い物メモ '+APP_VERSION+'</span><br><span style="font-size:13px;color:var(--muted);font-weight:600">'+esc(dateLabel(todayStr()))+"</span></span>"
   +'<span style="display:flex;flex-direction:row;gap:6px;align-items:center">'
   +'<button type="button" class="updatebtn" onclick="updateApp(this)">更新</button>'
   +'<button type="button" class="pillbtn" style="font-weight:700" aria-label="設定とバックアップ" onclick="goView(\'settings\')">設定</button></span></div>'
   +'<div class="headrow">'
   +'<div class="headside">'
-  +'</div><div class="headmid" style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:nowrap;min-width:0;position:relative">'
-  +'<div class="totalline" id="totalline" style="font-size:15px;text-align:center;line-height:1.35">'+totalLineHTML()+"</div></div>"
+  +'</div><div class="headmid" style="display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:nowrap;min-width:0;position:relative">'
+  +'<div class="totalline" id="totalline" style="font-size:15px;text-align:right;line-height:1.35">'+totalLineHTML()+"</div></div>"
   +'<div class="headside"></div></div>'
   +'<div class="tabs" role="tablist" aria-label="カテゴリ">';
  for(const c of CATS){
@@ -1113,7 +1113,7 @@ function dateButtonHTML(){
  return '<button type="button" class="datebtn" id="inp-date" onclick="openCalendar()" aria-label="購入日を選ぶ。現在は'+esc(dateLabel(state.date))+(hol?"、"+esc(hol):"")+'">'
   +esc(short)
   +'<span class="dsub'+(hol?" hol":(isToday?" today":""))+'">'
-  +(hol?esc(hol)+(isToday?"（今日）":""):(isToday?"今日":"タップでカレンダー"))
+  +(hol?esc(hol):"タップでカレンダー")
   +"</span></button>";
 }
 let calYM=null;
