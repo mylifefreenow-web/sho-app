@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.3";
+const APP_VERSION="v1.1.4";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1217,7 +1217,6 @@ function historyHTML(){
     +'<span class="histmain"><span class="histname">'+esc(item.name)
     +(item.qty>1?" ×"+item.qty:"")
     +(inList?'<span class="inlistbadge">✓ リストに入ってる</span>':"")
-    +(item.dupCount>1?'<span class="countbadge">同じもの'+item.dupCount+"件</span>":"")
     +(count>1?'<span class="countbadge">'+count+"回買った</span>":"")+"</span>"
     +'<span class="histsub">'+esc(catOf(item.cat).label)+" ・ "+esc(item.store)+" ・ "+esc(payLabel(item.payment))
     +(item.qty>1?" ・ 単価"+yen(item.unitPrice):"")+"</span></span>"
