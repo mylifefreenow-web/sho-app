@@ -16,7 +16,7 @@
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--text:#1d232c;--muted:#5b6675;--line:#dde2e8;--soft:#eceff3;--red:#b94a44;--green:#3f7d5c;--checked-bg:#edf3ee;--shadow:0 8px 28px rgba(20,28,40,.14);--overlay:rgba(18,22,28,.42)}
 @media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1e232b;--text:#eef1f5;--muted:#a9b3c0;--line:#333b46;--soft:#272e38;--red:#bf5049;--green:#7db894;--checked-bg:#1e2b23;--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.55)}}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.45;overflow-x:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -29,6 +29,7 @@ header.top{position:sticky;top:0;z-index:30;background:var(--bg);padding:calc(8p
 .headside{display:flex;align-items:center;gap:6px;flex:none}
 .headmid{flex:1;min-width:0;text-align:center}
 h1.title{font-size:20px;font-weight:700;margin:0;line-height:1.2}
+.titlever{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px;vertical-align:2px;white-space:nowrap}
 .totalline{font-size:13px;color:var(--muted);min-height:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .totalline b{color:var(--text);font-size:15px}
 .iconbtn{width:40px;height:40px;border:1px solid var(--line);border-radius:999px;background:var(--card);display:inline-flex;align-items:center;justify-content:center;font-size:17px;padding:0;flex:none}
@@ -133,10 +134,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="toast" aria-live="polite"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.0.0 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.0.1 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.0.0";
+const APP_VERSION="v1.0.1";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -501,7 +502,7 @@ function listHTML(){
   +(ui.editMode
     ?'<button type="button" class="pillbtn done" aria-label="編集を終わる" onclick="toggleEditMode()">✓</button>'
     :'<button type="button" class="pillbtn" '+(!items.length?"disabled ":"")+'onclick="toggleEditMode()">編集</button>')
-  +'</div><div class="headmid"><h1 class="title">リスト</h1>'
+  +'</div><div class="headmid"><h1 class="title">リスト<span class="titlever">'+APP_VERSION+"</span></h1>"
   +'<div class="totalline" id="totalline">'+totalLineHTML()+"</div></div>"
   +'<div class="headside">'
   +'<button type="button" class="iconbtn" aria-label="共有" '+(ui.editMode?"disabled ":"")+'onclick="shareList()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg></button>'
