@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.27";
+const APP_VERSION="v1.1.28";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -232,7 +232,7 @@ function normalizeState(d){
  if(Array.isArray(d.items))s.items=d.items.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string"&&x.name.trim())
   .map(x=>({id:String(x.id||uid()),cat:x.cat,name:x.name,
    price:(x.price===null||x.price===undefined||x.price==="")?null:Math.max(0,Math.round(Number(x.price))||0),
-   qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),checked:!!x.checked}));
+   qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),checked:!!x.checked,sentHist:!!x.sentHist,sentLedger:!!x.sentLedger}));
  if(Array.isArray(d.history))s.history=d.history.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string"&&isValidDate(x.date))
   .map(x=>({id:String(x.id||uid()),batchId:String(x.batchId||""),cat:x.cat,name:x.name,
    qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),
@@ -313,7 +313,8 @@ function totals(){
  for(const i of state.items){all+=itemAmount(i);if(i.checked){checked+=itemAmount(i);checkedCount++}}
  return{checked,all,checkedCount};
 }
-function checkedItems(){return state.items.filter(i=>i.checked)}
+function checkedItems(){return state.items.filter(i=>i.checked&&!i.sentLedger)}
+function histSendItems(){return state.items.filter(i=>i.checked&&!i.sentHist&&i.name.trim())}
 function foodBudgetUsed(){
  const ym=todayStr().slice(0,7);
  return state.history.filter(h=>h.cat==="food"&&h.date.slice(0,7)===ym)
@@ -539,6 +540,7 @@ function rowHTML(i){
    +'<span class="nametext">'+esc(i.name)
    +(i.qty>1?'<span class="qtybadge">×'+i.qty+"</span>":"")+"</span>"
    +(i.qty>1&&i.price!=null?'<span class="subtext">単価'+yen(i.price)+" × "+i.qty+" ＝ "+yen(itemAmount(i))+"</span>":"")
+   +((i.sentHist||i.sentLedger)?'<span class="subtext">'+(i.sentHist?"履歴済 ":"")+(i.sentLedger?"家計簿済":"")+"</span>":"")
    +"</button>";
  }
  if(ui.editMode){
@@ -595,11 +597,14 @@ function listHTML(){
  h+='<div class="bottombar"><div class="bottominner">'
   +'<button type="button" class="plusbtn" aria-label="項目を追加" '+(ui.editMode?"disabled ":"")+'onclick="addItemRow()">＋</button>'
   +'<button type="button" class="pillbtn" style="pointer-events:auto" onclick="goView(\'history\')">購入履歴</button>';
- if(t.checkedCount>0&&!ui.editMode){
+ const histItems=histSendItems(),ledItems=checkedItems();
+ if((histItems.length||ledItems.length)&&!ui.editMode){
+  const sum=a=>a.reduce((x,i)=>x+itemAmount(i),0);
   h+='<div style="flex:1;display:flex;flex-direction:column;gap:8px;pointer-events:none">'
-   +'<button type="button" class="sendbtn" style="background:var(--card);color:var(--text);border:1px solid var(--line)" onclick="openHistoryOnlyConfirm()">購入履歴へ送る（'+t.checkedCount+"品・"+yen(t.checked)+"）</button>"
-   +'<button type="button" class="sendbtn" id="sendbtn" '+(ui.sending?"disabled ":"")
-   +'onclick="openSendConfirm()">家計簿へ送る（'+t.checkedCount+"品・"+yen(t.checked)+"）</button></div>";
+   +(histItems.length?'<button type="button" class="sendbtn" style="background:var(--card);color:var(--text);border:1px solid var(--line)" onclick="openHistoryOnlyConfirm()">購入履歴へ送る（'+histItems.length+"品・"+yen(sum(histItems))+"）</button>":"")
+   +(ledItems.length?'<button type="button" class="sendbtn" id="sendbtn" '+(ui.sending?"disabled ":"")
+   +'onclick="openSendConfirm()">家計簿へ送る（'+ledItems.length+"品・"+yen(sum(ledItems))+"）</button>":"")
+   +"</div>";
  }
  h+="</div></div>";
  return h;
@@ -643,7 +648,7 @@ function toggleEditMode(){
 }
 /* ---------- 項目の追加・編集 ---------- */
 function createItem(cat,name){
- return{id:uid(),cat:cat,name:name||"",price:null,qty:1,checked:false};
+ return{id:uid(),cat:cat,name:name||"",price:null,qty:1,checked:false,sentHist:false,sentLedger:false};
 }
 function addItemRow(){
  if(ui.editMode)return;
@@ -907,12 +912,12 @@ function deleteFromDetail(){
 }
 /* ---------- 家計簿へ送る ---------- */
 function openHistoryOnlyConfirm(){
- const items=checkedItems().filter(i=>i.name.trim());
+ const items=histSendItems();
  if(!items.length){toast("チェックした品がありません",true);return}
  const total=items.reduce((a,i)=>a+itemAmount(i),0);
  showDialog({main:"購入履歴へ送りますか？",
   sub:state.date+" ・ "+state.store+" ・ "+payLabel(state.payment)+"\n"+items.length+"品・"+yen(total)
-   +"\n家計簿へは送りません。家計簿だけに送ります。購入履歴には入れません。チェックした品はリストから消え、未チェックは残ります。",
+   +"\n家計簿へは送りません。家計簿だけに送ります。履歴へも送りたいときは、続けて「購入履歴へ送る」を押してね。両方済んだ品はリストから消えます。",
   cancel:"キャンセル",ok:"送る",
   onOk:()=>{
    const ids=new Set(items.map(i=>i.id));
@@ -921,7 +926,8 @@ function openHistoryOnlyConfirm(){
      s.history.push({id:uid(),batchId:"",cat:it.cat,name:it.name,qty:it.qty,
       unitPrice:it.price||0,amount:itemAmount(it),
       date:state.date,store:state.store,payment:state.payment});
-    s.items=s.items.filter(x=>!ids.has(x.id));
+    for(const x of s.items)if(ids.has(x.id))x.sentHist=true;
+    s.items=s.items.filter(x=>!(x.sentHist&&x.sentLedger));
    });
    if(ok)centerPopup("購入履歴へ送りました");
   }});
@@ -971,7 +977,8 @@ async function sendChecked(){
   }
   const ok=commit(s=>{
    const sentIds=new Set(plan.items.map(x=>x.id));
-   s.items=s.items.filter(x=>!sentIds.has(x.id));
+   for(const x of s.items)if(sentIds.has(x.id))x.sentLedger=true;
+   s.items=s.items.filter(x=>!(x.sentHist&&x.sentLedger));
    s.pendingBatch=null;
   },{render:false});
   if(!ok){
