@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.5";
+const APP_VERSION="v1.1.6";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -254,7 +254,7 @@ try{
  if(raw){state=normalizeState(JSON.parse(raw));lastPersistedText=raw}
 }catch(e){state=seedState()}
 const ui={view:"list",cat:"food",editMode:false,editingId:null,detailId:null,
- histQ:"",histPeriod:"all",histStore:"",sending:false,suppressBlankUntil:0};
+ histQ:"",histPeriod:"all",histStore:"",histEdit:false,sending:false,suppressBlankUntil:0};
 let toastTimer=null,centerPopTimer=null;
 /* 設定などの完了は、画面中央付近に大きく出す（キーボードに隠れない位置） */
 function centerPopup(msg,isErr){
@@ -1193,7 +1193,12 @@ function historyHTML(){
  const list=[...seen.values()];
  const periods=[["all","全部"],["week","今週"],["lastweek","先週"],["month","今月"],["lastmonth","先月"]];
  let h='<div class="pagehead"><button type="button" class="pillbtn" onclick="goView(\'list\')">← リスト</button>'
-  +"<h1>購入履歴</h1></div>"
+  +"<h1>購入履歴</h1>"
+  +'<span style="margin-left:auto;display:flex;gap:6px">'
+  +'<button type="button" class="pillbtn" '+((!state.history.length||ui.histEdit)?"disabled ":"")+'onclick="deleteAllHistory()">削除</button>'
+  +(ui.histEdit?'<button type="button" class="pillbtn done" aria-label="編集を終わる" onclick="toggleHistEdit()">✓</button>'
+    :'<button type="button" class="pillbtn" '+(!state.history.length?"disabled ":"")+'onclick="toggleHistEdit()">編集</button>')
+  +"</span></div>"
   +'<div class="field" style="margin-top:12px"><input type="search" id="hist-q" placeholder="品名で検索" value="'+esc(ui.histQ)+'" oninput="onHistSearch(this)"></div>'
   +'<div class="chips" role="group" aria-label="期間">'
   +periods.map(([id,label])=>'<button type="button" class="chip" aria-pressed="'+(ui.histPeriod===id)+'" onclick="setHistPeriod(\''+id+'\')">'+label+"</button>").join("")
@@ -1213,7 +1218,7 @@ function historyHTML(){
    const count=purchaseCount(item.cat,item.name);
    const inList=state.items.some(i=>i.cat===item.cat&&i.name===item.name);
    h+='<div class="card histcard'+(inList?" inlist":"")+'" style="margin-top:6px;padding:4px 14px">'
-    +'<button type="button" class="histrow" onclick="reAddHistory(\''+item.id+'\')" aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">'
+    +'<button type="button" class="histrow" style="flex:1" '+(ui.histEdit?"disabled ":'onclick="reAddHistory(\''+item.id+'\')" ')+'aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">'
     +'<span class="histmain"><span class="histname">'+esc(item.name)
     +(item.qty>1?" ×"+item.qty:"")
     +(inList?'<span class="inlistbadge">✓ リストに入ってる</span>':"")
@@ -1224,6 +1229,24 @@ function historyHTML(){
   }
  }
  return h;
+}
+function toggleHistEdit(){ui.histEdit=!ui.histEdit;render()}
+function histGroupKey(hst){return [hst.cat,hst.name,hst.qty,hst.unitPrice,hst.amount].join("|")}
+function deleteHistoryItem(id){
+ const hst=state.history.find(x=>x.id===id);if(!hst)return;
+ const key=histGroupKey(hst);
+ const n=state.history.filter(x=>histGroupKey(x)===key).length;
+ showDialog({main:"「"+hst.name+"」を購入履歴から削除しますか？",
+  sub:n>1?"同じもの"+n+"件がまとめて消えます。":"この履歴だけ消えます。",
+  cancel:"キャンセル",ok:"削除",danger:true,
+  onOk:()=>{commit(s=>{s.history=s.history.filter(x=>histGroupKey(x)!==key)})}});
+}
+function deleteAllHistory(){
+ if(!state.history.length)return;
+ showDialog({main:"購入履歴をすべて削除してもよろしいですか？",
+  sub:state.history.length+"件が消えます。リストは残ります。",
+  cancel:"キャンセル",ok:"削除",danger:true,
+  onOk:()=>{ui.histEdit=false;commit(s=>{s.history=[]})}});
 }
 function onHistSearch(el){
  ui.histQ=el.value;
