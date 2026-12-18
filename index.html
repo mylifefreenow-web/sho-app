@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.41";
+const APP_VERSION="v1.1.42";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -234,7 +234,7 @@ function normalizeState(d){
  if(Array.isArray(d.items))s.items=d.items.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string"&&x.name.trim())
   .map(x=>({id:String(x.id||uid()),cat:x.cat,name:x.name,
    price:(x.price===null||x.price===undefined||x.price==="")?null:Math.max(0,Math.round(Number(x.price))||0),
-   qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),checked:!!x.checked,sentHist:!!x.sentHist,sentLedger:!!x.sentLedger}));
+   qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),checked:!!x.checked,sentHist:!!x.sentHist,sentLedger:!!x.sentLedger,balDeducted:!!x.balDeducted}));
  if(Array.isArray(d.history))s.history=d.history.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string"&&isValidDate(x.date))
   .map(x=>({id:String(x.id||uid()),batchId:String(x.batchId||""),cat:x.cat,name:x.name,
    qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),
@@ -1580,8 +1580,8 @@ function resetAll(){
   sub:"リスト・購入履歴・予算・残高の控えが全部消えます。戻せません。",
   cancel:"キャンセル",ok:"初期化する",
   onOk:()=>{
-   try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(QUEUE_KEY)}catch(e){}
-   state=defaultState();saveState();ui.view="list";render();
+   try{localStorage.removeItem(KEY);localStorage.removeItem(QUEUE_KEY)}catch(e){}
+   state=seedState();persist();ui.view="list";render();
    centerPopup("初期化しました");
   }});
 }
