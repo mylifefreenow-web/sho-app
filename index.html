@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.12";
+const APP_VERSION="v1.1.13";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1225,6 +1225,9 @@ function historyHTML(){
     +'<span class="histamt">'+yen(item.amount)+"</span></button></div>";
   }
  }
+ h+='<div class="bottombar"><div class="bottominner">'
+  +'<button type="button" class="plusbtn" aria-label="購入履歴を追加" onclick="openHistAdd()">＋</button>'
+  +"</div></div>";
  return h;
 }
 function toggleHistEdit(){ui.histEdit=!ui.histEdit;render()}
@@ -1246,11 +1249,16 @@ function deleteAllHistory(){
   onOk:()=>{ui.histEdit=false;commit(s=>{s.history=[]})}});
 }
 let histDraft=null;
+function openHistAdd(){
+ openHistEdit(null);
+}
 function openHistEdit(id){
- const hst=state.history.find(x=>x.id===id);if(!hst)return;
+ const found=id?state.history.find(x=>x.id===id):null;
+ if(id&&!found)return;
+ const hst=found||{id:null,cat:ui.cat,name:"",qty:1,unitPrice:0,store:state.store,payment:state.payment,date:todayStr()};
  histDraft={...hst};lockBodyScroll(true);
  $("overlay").innerHTML='<div class="sheetwrap" onclick="if(event.target===this)closeOverlay()">'
-  +'<div class="sheet" role="dialog" aria-modal="true"><h2>履歴の編集</h2>'
+  +'<div class="sheet" role="dialog" aria-modal="true"><h2>'+(hst.id?"履歴の編集":"履歴の追加")+"</h2>" 
   +'<div class="field"><span class="lab">品名</span><input type="text" id="h-name" value="'+esc(hst.name)+'" autocomplete="off"></div>'
   +'<div class="field"><span class="lab">個数</span><div class="qtyrow">'
   +'<button type="button" class="qtybtn" aria-label="個数を減らす" onclick="histQty(-1)">−</button>'
@@ -1282,7 +1290,9 @@ function saveHistEdit(){
  const date=$("h-date").value;
  if(!isValidDate(date)){toast("買った日を確認してね",true);return}
  const ok=commit(s=>{
-  const hst=s.history.find(x=>x.id===histDraft.id);if(!hst)return;
+  let hst=histDraft.id?s.history.find(x=>x.id===histDraft.id):null;
+  if(!hst){hst={id:uid()};s.history.unshift(hst)}
+  hst.cat=$("h-cat").value;
   hst.name=name;hst.qty=histDraft.qty;hst.unitPrice=price;hst.amount=price*histDraft.qty;
   hst.store=$("h-store").value;hst.payment=$("h-pay").value;hst.date=date;
  },{render:false});
