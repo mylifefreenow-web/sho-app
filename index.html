@@ -110,7 +110,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .qtynum{font-size:24px;font-weight:700;min-width:44px;text-align:center}
 .amountline{font-size:15px;color:var(--muted);margin-top:8px}
 .amountline b{color:var(--text);font-size:18px}
-.pagehead{display:flex;align-items:center;gap:10px;padding-top:calc(10px + env(safe-area-inset-top))}
+.pagehead{display:flex;align-items:center;gap:10px;background:var(--headbg);margin:0 -14px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line)}
 .pagehead h1{font-size:21px;margin:0;flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
 .card h2{font-size:16px;margin:0 0 8px}
@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.18";
+const APP_VERSION="v1.1.19";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
