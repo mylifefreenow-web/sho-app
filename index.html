@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.11";
+const APP_VERSION="v1.1.12";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -590,13 +590,11 @@ function listHTML(){
  }
  h+='<div class="emptyarea" aria-hidden="true"></div></main>';
  h+='<div class="bottombar"><div class="bottominner">'
-  +'<button type="button" class="plusbtn" aria-label="項目を追加" '+(ui.editMode?"disabled ":"")+'onclick="addItemRow()">＋</button>';
+  +'<button type="button" class="plusbtn" aria-label="項目を追加" '+(ui.editMode?"disabled ":"")+'onclick="addItemRow()">＋</button>'
+  +'<button type="button" class="pillbtn" style="pointer-events:auto" onclick="goView(\'history\')">購入履歴</button>';
  if(t.checkedCount>0&&!ui.editMode){
   h+='<button type="button" class="sendbtn" id="sendbtn" '+(ui.sending?"disabled ":"")
    +'onclick="openSendConfirm()">家計簿へ送る（'+t.checkedCount+"品・"+yen(t.checked)+"）</button>";
- }else{
-  h+='<div class="bottomspacer"></div>'
-   +'<button type="button" class="pillbtn" style="pointer-events:auto" onclick="goView(\'history\')">購入履歴</button>';
  }
  h+="</div></div>";
  return h;
