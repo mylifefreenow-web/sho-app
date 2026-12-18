@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.37";
+const APP_VERSION="v1.1.38";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -356,12 +356,11 @@ function balancesView(){
  const ml=readMyLife();
  const out={status:ml.status,values:{}};
  for(const p of PAYMENTS){
-  if(ml.status==="ok"&&ml.data.accounts.some(a=>a&&a.id===p.id))
+  const m=parsePrice(state.manualBalances[p.id]);
+  if(m!=null&&!Number.isNaN(m))out.values[p.id]={amount:m,source:"manual"};
+  else if(ml.status==="ok"&&ml.data.accounts.some(a=>a&&a.id===p.id))
    out.values[p.id]={amount:myLifeBalance(ml.data,p.id),source:"mylife"};
-  else{
-   const m=parsePrice(state.manualBalances[p.id]);
-   out.values[p.id]=(m!=null&&!Number.isNaN(m))?{amount:m,source:"manual"}:{amount:null,source:"none"};
-  }
+  else out.values[p.id]={amount:null,source:"none"};
  }
  return out;
 }
@@ -1536,7 +1535,7 @@ function settingsHTML(){
     :'<p class="muted">MY LIFEの残高が読めないときだけ、ここに入れた控えを表示します。MY LIFEの残高は書き換えません。</p>')
   +PAYMENTS.map(p=>'<div class="field"><span class="lab">'+esc(p.label)+'の控え（円）</span>'
     +'<input type="text" id="set-bal-'+p.id+'" inputmode="numeric" placeholder="例：3,000" value="'
-    +esc(state.manualBalances[p.id]||"")+'" oninput="fmtPriceInput(this)"></div>').join("")
+    +esc(state.manualBalances[p.id]?fmt(parsePrice(state.manualBalances[p.id])||0):"")+'" oninput="fmtPriceInput(this)"></div>').join("")
   +'<button type="button" class="btn primary" style="width:100%" onclick="saveManualBalances()">控えを保存</button></div>';
  h+='<div class="card"><h2>MY LIFEへの送信</h2>'
   +(queue.length
