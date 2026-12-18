@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.26";
+const APP_VERSION="v1.1.27";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -912,7 +912,7 @@ function openHistoryOnlyConfirm(){
  const total=items.reduce((a,i)=>a+itemAmount(i),0);
  showDialog({main:"購入履歴へ送りますか？",
   sub:state.date+" ・ "+state.store+" ・ "+payLabel(state.payment)+"\n"+items.length+"品・"+yen(total)
-   +"\n家計簿へは送りません。チェックした品は購入履歴へ移り、未チェックはリストに残ります。",
+   +"\n家計簿へは送りません。家計簿だけに送ります。購入履歴には入れません。チェックした品はリストから消え、未チェックは残ります。",
   cancel:"キャンセル",ok:"送る",
   onOk:()=>{
    const ids=new Set(items.map(i=>i.id));
@@ -970,11 +970,6 @@ async function sendChecked(){
    queued=true;
   }
   const ok=commit(s=>{
-   for(const it of plan.items){
-    s.history.push({id:uid(),batchId:plan.batchId,cat:it.cat,name:it.name,
-     qty:it.qty,unitPrice:it.unitPrice,amount:it.amount,
-     date:plan.date,store:plan.store,payment:plan.payment});
-   }
    const sentIds=new Set(plan.items.map(x=>x.id));
    s.items=s.items.filter(x=>!sentIds.has(x.id));
    s.pendingBatch=null;
@@ -985,8 +980,8 @@ async function sendChecked(){
   }
   render();
   toast(queued
-   ?"購入履歴へ移しました。家計簿へは保留中です（設定から送れます）"
-   :(r.already?"送信済みでした。購入履歴へ移しました":"MY LIFEの家計簿へ送りました"));
+   ?"家計簿へは保留中です（設定から送れます）"
+   :(r.already?"送信済みでした":"MY LIFEの家計簿へ送りました"));
  }finally{
   ui.sending=false;
   if(ui.view==="list")render();
