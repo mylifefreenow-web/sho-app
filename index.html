@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23111111'/%3E%3Ctext x='90' y='122' font-size='96' font-family='sans-serif' font-weight='700' fill='%23ffffff' text-anchor='middle'%3E%E8%B2%B7%3C/text%3E%3C/svg%3E">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='38' fill='%23111111'/%3E%3Ctext x='90' y='122' font-size='96' font-family='sans-serif' font-weight='700' fill='%23ffffff' text-anchor='middle'%3E%E8%B2%B7%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--text:#1d232c;--muted:#5b6675;--line:#dde2e8;--soft:#eceff3;--red:#b94a44;--green:#3f7d5c;--checked-bg:#edf3ee;--headbg:#d7e7f7;--shadow:0 8px 28px rgba(20,28,40,.14);--overlay:rgba(18,22,28,.42)}
+:root{--bg:#f2f2f7;--card:#fff;--text:#1d232c;--muted:#5b6675;--line:#e3e3e8;--soft:#e9e9ee;--red:#b94a44;--green:#3f7d5c;--checked-bg:#edf3ee;--headbg:#d7e7f7;--shadow:0 8px 28px rgba(20,28,40,.14);--overlay:rgba(18,22,28,.42)}
 @media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1e232b;--text:#eef1f5;--muted:#a9b3c0;--line:#333b46;--soft:#272e38;--red:#bf5049;--green:#7db894;--checked-bg:#1e2b23;--headbg:#1c2733;--shadow:0 8px 28px rgba(0,0,0,.45);--overlay:rgba(0,0,0,.55)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;padding:0;overflow-anchor:none}
@@ -45,10 +45,10 @@ h1.title{font-size:20px;font-weight:700;margin:0;line-height:1.2}
 .pillbtn.done{background:var(--red);border-color:var(--red);color:#fff;width:40px;padding:0}
 .tabs{display:flex;gap:4px;background:var(--soft);border-radius:999px;padding:4px;margin-top:10px}
 .tab{flex:1;border:0;background:transparent;border-radius:999px;min-height:38px;font-size:15px;font-weight:600;color:var(--muted);padding:0 2px}
-.tab[aria-selected="true"]{background:#2f6fb2;color:#fff;font-weight:700}
+.tab[aria-selected="true"]{background:#007aff;color:#fff;font-weight:700}
 .tab .badge{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;font-weight:700;vertical-align:2px;margin-left:3px;padding:0 4px}
 .balances{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
-.bal{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center;min-width:0}
+.bal{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 4px;text-align:center;min-width:0}
 .bal .bn{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bal .bv{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bal.sel{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.35";
+const APP_VERSION="v1.1.36";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -568,8 +568,8 @@ function listHTML(){
   +'<button type="button" class="pillbtn" style="font-weight:700" aria-label="設定とバックアップ" onclick="goView(\'settings\')">設定</button></span></div>'
   +'<div class="headrow">'
   +'<div class="headside">'
-  +'</div><div class="headmid" style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:nowrap;min-width:0;position:relative"><h1 class="title">買い物リスト</h1>'
-  +'<div class="totalline" id="totalline" style="font-size:14px;text-align:right;line-height:1.35;position:absolute;right:0">'+totalLineHTML()+"</div></div>"
+  +'</div><div class="headmid" style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:nowrap;min-width:0;position:relative">'
+  +'<div class="totalline" id="totalline" style="font-size:15px;text-align:center;line-height:1.35">'+totalLineHTML()+"</div></div>"
   +'<div class="headside"></div></div>'
   +'<div class="tabs" role="tablist" aria-label="カテゴリ">';
  for(const c of CATS){
@@ -1511,8 +1511,9 @@ function settingsHTML(){
  const bv=balancesView();
  const queue=readQueue();
  const c=countsOf(state);
- let h='<div class="pagehead"><button type="button" class="pillbtn" onclick="goView(\'list\')">← リスト</button>'
-  +"<h1>設定</h1></div>";
+ let h='<div class="pagehead" style="justify-content:center"><h1>設定</h1></div>'
+  +'<div style="position:fixed;left:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40">'
+  +'<button type="button" class="backbtn" aria-label="リストへ戻る" onclick="goView(\'list\')">←</button></div>';
  h+='<div class="card"><h2>カテゴリの説明</h2><ul class="deflist">'
   +CATS.map(cat=>"<li><b>"+esc(cat.label)+"</b><span>"+esc(cat.desc)+"</span></li>").join("")
   +'</ul><p class="muted small">家計簿へ送るときは、食品は食費、日用品と雑貨は雑費、タバコはタバコになります。</p></div>';
