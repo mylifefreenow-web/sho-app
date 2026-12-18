@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.13";
+const APP_VERSION="v1.1.14";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1226,7 +1226,7 @@ function historyHTML(){
   }
  }
  h+='<div class="bottombar"><div class="bottominner">'
-  +'<button type="button" class="plusbtn" aria-label="購入履歴を追加" onclick="openHistAdd()">＋</button>'
+  +'<button type="button" class="plusbtn" aria-label="購入履歴を追加" onclick="goListAdd()">＋</button>'
   +"</div></div>";
  return h;
 }
@@ -1249,8 +1249,9 @@ function deleteAllHistory(){
   onOk:()=>{ui.histEdit=false;commit(s=>{s.history=[]})}});
 }
 let histDraft=null;
-function openHistAdd(){
- openHistEdit(null);
+function goListAdd(){
+ goView("list");
+ setTimeout(()=>addItemRow(),60);
 }
 function openHistEdit(id){
  const found=id?state.history.find(x=>x.id===id):null;
