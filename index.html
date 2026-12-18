@@ -68,6 +68,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .row:first-child{border-top:0}
 .row.checked{background:var(--checked-bg)}
 .checkbox{width:28px;height:28px;flex:none;border:2px solid var(--muted);border-radius:7px;background:transparent;padding:0;font-size:17px;line-height:1;color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.checkbox.on{background:var(--green);border-color:var(--green)}
 .row.checked .checkbox{background:var(--green);border-color:var(--green)}
 .minusbtn{width:28px;height:28px;flex:none;border:0;border-radius:999px;background:var(--red);color:#fff;font-size:18px;line-height:1;padding:0;display:inline-flex;align-items:center;justify-content:center}
 .namewrap{flex:1;min-width:0;text-align:left;background:none;border:0;padding:2px 0}
@@ -177,7 +178,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.15";
+const APP_VERSION="v1.1.16";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -254,7 +255,7 @@ try{
  if(raw){state=normalizeState(JSON.parse(raw));lastPersistedText=raw}
 }catch(e){state=seedState()}
 const ui={view:"list",cat:"food",editMode:false,editingId:null,detailId:null,
- histQ:"",histPeriod:"all",histStore:"",histEdit:false,sending:false,suppressBlankUntil:0};
+ histQ:"",histPeriod:"all",histStore:"",histEdit:false,histChecked:{},sending:false,suppressBlankUntil:0};
 let toastTimer=null,centerPopTimer=null;
 /* 設定などの完了は、画面中央付近に大きく出す（キーボードに隠れない位置） */
 function centerPopup(msg,isErr){
@@ -1215,6 +1216,7 @@ function historyHTML(){
    const count=purchaseCount(item.cat,item.name);
    const inList=state.items.some(i=>i.cat===item.cat&&i.name===item.name);
    h+='<div class="card histcard'+(inList?" inlist":"")+'" style="margin-top:6px;padding:4px 14px;display:flex;align-items:center;gap:8px">'
+    +'<button type="button" class="checkbox'+(ui.histChecked[item.id]?" on":"")+'" aria-label="'+esc(item.name)+'を選ぶ" aria-pressed="'+!!ui.histChecked[item.id]+'" onclick="toggleHistCheck(\''+item.id+'\')">'+(ui.histChecked[item.id]?"✓":"")+"</button>"
     +(ui.histEdit?'<button type="button" class="minusbtn" aria-label="'+esc(item.name)+'を履歴から削除" onclick="deleteHistoryItem(\''+item.id+'\')">−</button>':"")
     +'<button type="button" class="histrow" style="flex:1" onclick="'+(ui.histEdit?"openHistEdit":"reAddHistory")+"('"+item.id+"')"+'" aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">' 
     +'<span class="histmain"><span class="histname">'+esc(item.name)
@@ -1226,10 +1228,23 @@ function historyHTML(){
     +'<span class="histamt">'+yen(item.amount)+"</span></button></div>";
   }
  }
+ const checkedIds=Object.keys(ui.histChecked).filter(id=>ui.histChecked[id]);
  h+='<div class="bottombar"><div class="bottominner">'
   +'<button type="button" class="plusbtn" aria-label="購入履歴を追加" onclick="goListAdd()">＋</button>'
+  +(checkedIds.length?'<button type="button" class="sendbtn" style="background:var(--red);color:#fff" onclick="deleteCheckedHistory()">選んだ'+checkedIds.length+'件を削除</button>':"")
   +"</div></div>";
  return h;
+}
+function toggleHistCheck(id){ui.histChecked[id]=!ui.histChecked[id];if(!ui.histChecked[id])delete ui.histChecked[id];render()}
+function deleteCheckedHistory(){
+ const ids=Object.keys(ui.histChecked).filter(id=>ui.histChecked[id]);
+ if(!ids.length)return;
+ const keys=new Set(ids.map(id=>{const hst=state.history.find(x=>x.id===id);return hst?histGroupKey(hst):null}).filter(Boolean));
+ const n=state.history.filter(x=>keys.has(histGroupKey(x))).length;
+ showDialog({main:"選んだ履歴を削除しますか？",
+  sub:n+"件が消えます。リストは残ります。",
+  cancel:"キャンセル",ok:"削除",danger:true,
+  onOk:()=>{ui.histChecked={};commit(s=>{s.history=s.history.filter(x=>!keys.has(histGroupKey(x)))})}});
 }
 function toggleHistEdit(){ui.histEdit=!ui.histEdit;render()}
 function histGroupKey(hst){return [hst.cat,hst.name,hst.qty,hst.unitPrice,hst.amount].join("|")}
