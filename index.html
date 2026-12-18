@@ -60,7 +60,7 @@ h1.title{font-size:20px;font-weight:700;margin:0;line-height:1.2}
 .budgetover{grid-column:1/-1;color:var(--red);font-size:13px;font-weight:700}
 .buybar{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
 .buybar label{flex:1 1 30%;min-width:104px}
-.buybar .lab{display:block;font-size:11px;color:var(--muted);margin:0 0 3px 4px}
+.buybar .lab{display:block;font-size:14px;font-weight:700;color:var(--text);color:var(--muted);margin:0 0 3px 4px}
 select,input[type="date"],input[type="text"],input[type="search"],textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 10px;appearance:none;-webkit-appearance:none}
 textarea{min-height:96px;resize:vertical;line-height:1.4}
 .listcard{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-top:12px;overflow:hidden}
@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.28";
+const APP_VERSION="v1.1.29";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -216,6 +216,8 @@ function fmtPriceInput(el){
  return raw===""?null:Number(raw);
 }
 const catOf=id=>CATS.find(c=>c.id===id)||CATS[0];
+const allStoresOf=s=>[...STORES.slice(0,-1),...(s.customStores||[]),"その他"];
+const allStores=()=>allStoresOf(state);
 const payLabel=id=>(PAYMENTS.find(p=>p.id===id)||{}).label||id;
 
 /* ---------- 状態 ---------- */
@@ -223,7 +225,7 @@ function seedState(){return{
  version:1,items:[],history:[],
  payment:"cash",store:"コンビニ",date:todayStr(),
  budgetFood:0,manualBalances:{cash:"",paypay:"",gyomu:"",ecos:""},
- pendingBatch:null
+ pendingBatch:null,customStores:[]
 }}
 function normalizeState(d){
  try{d=JSON.parse(JSON.stringify(d).replace(/百均/g,"100均"))}catch(e){}
@@ -240,7 +242,8 @@ function normalizeState(d){
    amount:Math.max(0,Math.round(Number(x.amount))||0),
    date:x.date,store:String(x.store||""),payment:String(x.payment||"cash")}));
  if(PAYMENTS.some(p=>p.id===d.payment))s.payment=d.payment;
- if(STORES.includes(d.store))s.store=d.store;
+ if(Array.isArray(d.customStores))s.customStores=[...new Set(d.customStores.filter(x=>typeof x==="string"&&x.trim()&&!STORES.includes(x.trim())).map(x=>x.trim()))];
+ if(allStoresOf(s).includes(d.store))s.store=d.store;
  /* 購入日は開いた日がデフォルト。前回と違う日なら当日に戻す */
  s.date=(isValidDate(d.date)&&d.date===todayStr())?d.date:todayStr();
  s.budgetFood=Math.max(0,Math.round(Number(d.budgetFood))||0);
@@ -496,7 +499,7 @@ async function retryQueue(){
 function totalLineHTML(){
  const t=totals();
  if(!state.items.length)return"";
- return "済 <b>"+yen(t.checked)+"</b> ・ 全体 "+yen(t.all);
+ return "済 <b>"+yen(t.checked)+"</b>　全体 <b>"+yen(t.all)+"</b>";
 }
 function balancesHTML(){
  const bv=balancesView();
@@ -567,8 +570,8 @@ function listHTML(){
   +(ui.editMode
     ?'<button type="button" class="pillbtn done" aria-label="編集を終わる" onclick="toggleEditMode()">✓</button>'
     :'<button type="button" class="pillbtn" '+(!items.length?"disabled ":"")+'onclick="toggleEditMode()">編集</button>')
-  +'</div><div class="headmid"><h1 class="title">リスト</h1>'
-  +'<div class="totalline" id="totalline">'+totalLineHTML()+"</div></div>"
+  +'</div><div class="headmid" style="display:flex;align-items:baseline;gap:8px;justify-content:center;flex-wrap:wrap"><h1 class="title">買い物リスト</h1>'
+  +'<div class="totalline" id="totalline" style="font-size:14px">'+totalLineHTML()+"</div></div>"
   +'<div class="headside">'
   +'<button type="button" class="iconbtn" aria-label="共有" '+(ui.editMode?"disabled ":"")+'onclick="shareList()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg></button>'
   +'<button type="button" class="iconbtn" aria-label="設定とバックアップ" onclick="goView(\'settings\')">…</button>'
@@ -585,7 +588,7 @@ function listHTML(){
   +PAYMENTS.map(p=>'<option value="'+p.id+'"'+(state.payment===p.id?" selected":"")+">"+esc(p.label)+"</option>").join("")
   +"</select></label>"
   +'<label><span class="lab">買う場所</span><select id="sel-store" onchange="onStoreChange(this)">'
-  +STORES.map(s=>'<option value="'+esc(s)+'"'+(state.store===s?" selected":"")+">"+esc(s)+"</option>").join("")
+  +allStores().map(s=>'<option value="'+esc(s)+'"'+(state.store===s?" selected":"")+">"+esc(s)+"</option>").join("")
   +"</select></label>"
   +'<label style="flex:1.25 1 30%"><span class="lab">購入日</span>'+dateButtonHTML()+"</label>" 
   +"</div>";
@@ -596,14 +599,14 @@ function listHTML(){
  h+='<div class="emptyarea" aria-hidden="true"></div></main>';
  h+='<div class="bottombar"><div class="bottominner">'
   +'<button type="button" class="plusbtn" aria-label="項目を追加" '+(ui.editMode?"disabled ":"")+'onclick="addItemRow()">＋</button>'
-  +'<button type="button" class="pillbtn" style="pointer-events:auto" onclick="goView(\'history\')">購入履歴</button>';
+  +'<button type="button" class="pillbtn" style="pointer-events:auto;min-height:52px;font-size:17px;padding:0 20px" onclick="goView(\'history\')">購入履歴</button>';
  const histItems=histSendItems(),ledItems=checkedItems();
  if((histItems.length||ledItems.length)&&!ui.editMode){
   const sum=a=>a.reduce((x,i)=>x+itemAmount(i),0);
   h+='<div style="flex:1;display:flex;flex-direction:column;gap:8px;pointer-events:none">'
-   +(histItems.length?'<button type="button" class="sendbtn" style="background:var(--card);color:var(--text);border:1px solid var(--line)" onclick="openHistoryOnlyConfirm()">購入履歴へ送る（'+histItems.length+"品・"+yen(sum(histItems))+"）</button>":"")
+   +(histItems.length?'<button type="button" class="sendbtn" style="background:var(--card);color:var(--text);border:1px solid var(--line)" onclick="openHistoryOnlyConfirm()">購入履歴へ送る<br><span style="font-size:13px;font-weight:600">'+histItems.length+"品・"+yen(sum(histItems))+"</span></button>":"")
    +(ledItems.length?'<button type="button" class="sendbtn" id="sendbtn" '+(ui.sending?"disabled ":"")
-   +'onclick="openSendConfirm()">家計簿へ送る（'+ledItems.length+"品・"+yen(sum(ledItems))+"）</button>":"")
+    +'onclick="openSendConfirm()">家計簿へ送る<br><span style="font-size:13px;font-weight:600">'+ledItems.length+"品・"+yen(sum(ledItems))+"</span></button>":"")
    +"</div>";
  }
  h+="</div></div>";
@@ -1231,7 +1234,7 @@ function historyHTML(){
   +"</div>"
   +'<div class="field" style="margin-top:10px"><span class="lab">買った店</span>'
   +'<select id="hist-store" onchange="onHistStore(this)"><option value="">全部の店</option>'
-  +STORES.map(s=>'<option value="'+esc(s)+'"'+(ui.histStore===s?" selected":"")+">"+esc(s)+"</option>").join("")
+  +allStores().map(s=>'<option value="'+esc(s)+'"'+(ui.histStore===s?" selected":"")+">"+esc(s)+"</option>").join("")
   +"</select></div>"
   +'<p class="muted">'+list.length+"件 ・ 合計 "+yen(total)
   +(list.length?"　品をタップすると、今のリストへもう一度入れます":"")+"</p>";
@@ -1500,6 +1503,17 @@ function importBackup(){
  restoreFromText(text);
 }
 /* ---------- 設定 ---------- */
+function addCustomStore(){
+ const el=$("set-newstore");const name=(el?el.value:"").trim();
+ if(!name){centerPopup("場所の名前を入れてね",true);return}
+ if(allStores().includes(name)){centerPopup("もうあります\n"+name,true);return}
+ if(commit(s=>{s.customStores=[...(s.customStores||[]),name]}))centerPopup("追加しました\n"+name);
+}
+function removeCustomStore(name){
+ showDialog({main:"「"+name+"」を買う場所から消しますか？",sub:"購入履歴はそのまま残ります。",
+  cancel:"キャンセル",ok:"消す",danger:true,
+  onOk:()=>{commit(s=>{s.customStores=(s.customStores||[]).filter(x=>x!==name);if(s.store===name)s.store="コンビニ"})}});
+}
 function settingsHTML(){
  const bv=balancesView();
  const queue=readQueue();
@@ -1509,6 +1523,13 @@ function settingsHTML(){
  h+='<div class="card"><h2>カテゴリの説明</h2><ul class="deflist">'
   +CATS.map(cat=>"<li><b>"+esc(cat.label)+"</b><span>"+esc(cat.desc)+"</span></li>").join("")
   +'</ul><p class="muted small">家計簿へ送るときは、食品は食費、日用品と雑貨は雑費、タバコはタバコになります。</p></div>';
+ h+='<div class="card"><h2>買う場所</h2>'
+  +'<p class="muted small">今の場所：'+esc(allStores().join("／"))+"</p>"
+  +'<div class="field"><span class="lab">場所を追加</span>'
+  +'<input type="text" id="set-newstore" placeholder="例：セリア" autocomplete="off"></div>'
+  +'<button type="button" class="btn primary" style="width:100%" onclick="addCustomStore()">場所を追加</button>'
+  +(state.customStores.length?'<div class="btnrow">'+state.customStores.map(x=>'<button type="button" class="btn small danger" onclick="removeCustomStore(\''+esc(x)+'\')">'+esc(x)+'を消す</button>').join("")+"</div>":"")
+  +"</div>";
  h+='<div class="card"><h2>食品の予算</h2>'
   +'<div class="field"><span class="lab">1か月の食品予算（円、空欄でなし）</span>'
   +'<input type="text" id="set-budget" inputmode="numeric" placeholder="例：30,000" value="'
