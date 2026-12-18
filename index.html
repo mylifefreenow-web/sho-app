@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.14";
+const APP_VERSION="v1.1.15";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1214,7 +1214,8 @@ function historyHTML(){
    if(item.date!==curDate){curDate=item.date;h+='<div class="datehead">'+esc(item.date)+"</div>"}
    const count=purchaseCount(item.cat,item.name);
    const inList=state.items.some(i=>i.cat===item.cat&&i.name===item.name);
-   h+='<div class="card histcard'+(inList?" inlist":"")+'" style="margin-top:6px;padding:4px 14px">'
+   h+='<div class="card histcard'+(inList?" inlist":"")+'" style="margin-top:6px;padding:4px 14px;display:flex;align-items:center;gap:8px">'
+    +(ui.histEdit?'<button type="button" class="minusbtn" aria-label="'+esc(item.name)+'を履歴から削除" onclick="deleteHistoryItem(\''+item.id+'\')">−</button>':"")
     +'<button type="button" class="histrow" style="flex:1" onclick="'+(ui.histEdit?"openHistEdit":"reAddHistory")+"('"+item.id+"')"+'" aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">' 
     +'<span class="histmain"><span class="histname">'+esc(item.name)
     +(item.qty>1?" ×"+item.qty:"")
