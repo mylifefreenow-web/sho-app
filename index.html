@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.8";
+const APP_VERSION="v1.1.9";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1218,7 +1218,7 @@ function historyHTML(){
    const count=purchaseCount(item.cat,item.name);
    const inList=state.items.some(i=>i.cat===item.cat&&i.name===item.name);
    h+='<div class="card histcard'+(inList?" inlist":"")+'" style="margin-top:6px;padding:4px 14px">'
-    +'<button type="button" class="histrow" style="flex:1" '+(ui.histEdit?"disabled ":'onclick="reAddHistory(\''+item.id+'\')" ')+'aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">'
+    +'<button type="button" class="histrow" style="flex:1" '+'onclick="'+(ui.histEdit?"openHistEdit":"reAddHistory")+"(\''+item.id+'\')" ')+'aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">'
     +'<span class="histmain"><span class="histname">'+esc(item.name)
     +(item.qty>1?" ×"+item.qty:"")
     +(inList?'<span class="inlistbadge">✓ リストに入ってる</span>':"")
@@ -1247,6 +1247,50 @@ function deleteAllHistory(){
   sub:state.history.length+"件が消えます。リストは残ります。",
   cancel:"キャンセル",ok:"削除",danger:true,
   onOk:()=>{ui.histEdit=false;commit(s=>{s.history=[]})}});
+}
+let histDraft=null;
+function openHistEdit(id){
+ const hst=state.history.find(x=>x.id===id);if(!hst)return;
+ histDraft={...hst};lockBodyScroll(true);
+ $("overlay").innerHTML='<div class="sheetwrap" onclick="if(event.target===this)closeOverlay()">'
+  +'<div class="sheet" role="dialog" aria-modal="true"><h2>履歴の編集</h2>'
+  +'<div class="field"><span class="lab">品名</span><input type="text" id="h-name" value="'+esc(hst.name)+'" autocomplete="off"></div>'
+  +'<div class="field"><span class="lab">個数</span><div class="qtyrow">'
+  +'<button type="button" class="qtybtn" aria-label="個数を減らす" onclick="histQty(-1)">−</button>'
+  +'<span class="qtynum" id="h-qty">'+hst.qty+"</span>"
+  +'<button type="button" class="qtybtn" aria-label="個数を増やす" onclick="histQty(1)">＋</button></div></div>'
+  +'<div class="field"><span class="lab">単価（1個の値段）</span>'
+  +'<input type="text" id="h-price" inputmode="numeric" value="'+fmt(hst.unitPrice)+'" oninput="fmtPriceInput(this);updateHistAmount()">'
+  +'<div class="amountline" id="h-amount"></div></div>'
+  +'<div class="field"><span class="lab">買った店</span><select id="h-store">'
+  +STORES.map(x=>'<option value="'+esc(x)+'"'+(hst.store===x?" selected":"")+">"+esc(x)+"</option>").join("")+"</select></div>"
+  +'<div class="field"><span class="lab">支払い方法</span><select id="h-pay">'
+  +PAYMENTS.map(x=>'<option value="'+x.id+'"'+(hst.payment===x.id?" selected":"")+">"+esc(x.label)+"</option>").join("")+"</select></div>"
+  +'<div class="field"><span class="lab">買った日</span><input type="date" id="h-date" value="'+esc(hst.date)+'"></div>'
+  +'<div class="btnrow"><button type="button" class="btn" onclick="closeOverlay()">閉じる</button>'
+  +'<button type="button" class="btn primary" onclick="saveHistEdit()">保存</button></div>'
+  +"</div></div>";
+ updateHistAmount();
+}
+function histQty(d){histDraft.qty=Math.min(99,Math.max(1,histDraft.qty+d));$("h-qty").textContent=histDraft.qty;updateHistAmount()}
+function updateHistAmount(){
+ const v=parsePrice($("h-price").value)||0;
+ $("h-amount").innerHTML="単価"+yen(v)+" × "+histDraft.qty+" ＝ <b>"+yen(v*histDraft.qty)+"</b>";
+}
+function saveHistEdit(){
+ const name=$("h-name").value.trim();
+ if(!name){toast("品名を入れてね",true);return}
+ const price=parsePrice($("h-price").value);
+ if(!(price>0)){toast("単価は1円以上の数字で入れてね",true);return}
+ const date=$("h-date").value;
+ if(!isValidDate(date)){toast("買った日を確認してね",true);return}
+ const ok=commit(s=>{
+  const hst=s.history.find(x=>x.id===histDraft.id);if(!hst)return;
+  hst.name=name;hst.qty=histDraft.qty;hst.unitPrice=price;hst.amount=price*histDraft.qty;
+  hst.store=$("h-store").value;hst.payment=$("h-pay").value;hst.date=date;
+ },{render:false});
+ if(!ok)return;
+ closeOverlay();render();centerPopup("保存しました\n購入履歴");
 }
 function onHistSearch(el){
  ui.histQ=el.value;
