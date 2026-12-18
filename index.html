@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.19";
+const APP_VERSION="v1.1.20";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -187,11 +187,11 @@ const MYLIFE_LAST_SAVED_KEY=MYLIFE_KEY+"-last-saved-at";
 const CATS=[
  {id:"food",label:"食品",mylifeCat:"食費",desc:"食べ物・飲み物・調味料"},
  {id:"daily",label:"日用品",mylifeCat:"雑費",desc:"使うと減って、なくなったら買い替えるもの。洗剤・歯磨き粉・ラップ・ゴミ袋・シャンプー・ティッシュなど"},
- {id:"zakka",label:"雑貨",mylifeCat:"雑費",desc:"残って使う道具や小物。文房具・収納・キッチン用品・掃除道具・百均の小物など"},
+ {id:"zakka",label:"雑貨",mylifeCat:"雑費",desc:"残って使う道具や小物。文房具・収納・キッチン用品・掃除道具・100均の小物など"},
  {id:"tobacco",label:"タバコ",mylifeCat:"タバコ",desc:"おまけ。コンビニで現金かPayPay、多くても1〜2個"}
 ];
 const PAYMENTS=[{id:"cash",label:"現金"},{id:"paypay",label:"PayPay"},{id:"gyomu",label:"業務スーパー"},{id:"ecos",label:"エコス"}];
-const STORES=["コンビニ","業務スーパー","エコス","Amazon","百均","ドラッグストア","その他"];
+const STORES=["コンビニ","業務スーパー","エコス","Amazon","100均","ドラッグストア","その他"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
