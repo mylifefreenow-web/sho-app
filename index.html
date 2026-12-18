@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.10";
+const APP_VERSION="v1.1.11";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1195,7 +1195,6 @@ function historyHTML(){
  let h='<div class="pagehead" style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center"><span><button type="button" class="pillbtn" onclick="goView(\'list\')">← リスト</button></span>'
   +'<h1 style="text-align:center">購入履歴</h1>' 
   +'<span style="justify-self:end;display:flex;gap:6px">'
-  +'<button type="button" class="pillbtn" '+((!state.history.length||ui.histEdit)?"disabled ":"")+'onclick="deleteAllHistory()">削除</button>'
   +(ui.histEdit?'<button type="button" class="pillbtn done" aria-label="編集を終わる" onclick="toggleHistEdit()">✓</button>'
     :'<button type="button" class="pillbtn" '+(!state.history.length?"disabled ":"")+'onclick="toggleHistEdit()">編集</button>')
   +"</span></div>"
