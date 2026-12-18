@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.31";
+const APP_VERSION="v1.1.32";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -577,8 +577,8 @@ function listHTML(){
   +(ui.editMode
     ?'<button type="button" class="pillbtn done" aria-label="編集を終わる" onclick="toggleEditMode()">✓</button>'
     :'<button type="button" class="pillbtn" '+(!items.length?"disabled ":"")+'onclick="toggleEditMode()">編集</button>')
-  +'</div><div class="headmid" style="display:flex;align-items:baseline;gap:8px;justify-content:center;flex-wrap:nowrap"><h1 class="title">カート</h1>'
-  +'<div class="totalline" id="totalline" style="font-size:14px">'+totalLineHTML()+"</div></div>"
+  +'</div><div class="headmid" style="display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:nowrap;min-width:0"><h1 class="title">カート</h1>'
+  +'<div class="totalline" id="totalline" style="font-size:14px;text-align:right;line-height:1.35">'+totalLineHTML()+"</div></div>"
   +'<div class="headside">'
   +'<button type="button" class="iconbtn" aria-label="共有" '+(ui.editMode?"disabled ":"")+'onclick="shareList()"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/></svg></button>'
   +'<button type="button" class="iconbtn" aria-label="設定とバックアップ" onclick="goView(\'settings\')">…</button>'
