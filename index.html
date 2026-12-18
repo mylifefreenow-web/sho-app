@@ -177,7 +177,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.1";
+const APP_VERSION="v1.1.2";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -554,7 +554,7 @@ function listHTML(){
  const t=totals();
  let h='<header class="top"><div class="headinner">'
   +'<div class="verrow"><span class="vertext">買い物メモ '+APP_VERSION+"</span>"
-  +'<button type="button" class="updatebtn" onclick="updateApp()">⟳ 更新</button></div>'
+  +'<button type="button" class="updatebtn" onclick="updateApp(this)">⟳ 更新</button></div>'
   +'<div class="headrow">'
   +'<div class="headside">'
   +'<button type="button" class="pillbtn" aria-label="このタブの項目をすべて削除" '
@@ -999,12 +999,17 @@ async function shareList(){
  const ok=await copyText(text);
  toast(ok?"リストをコピーしました":"コピーできませんでした",!ok);
 }
-function updateApp(){
- try{
-  const u=new URL(location.href);
-  u.searchParams.set("v",String(Date.now()));
-  location.replace(u.toString());
- }catch(e){location.reload()}
+function updateApp(btn){
+ if(btn){btn.disabled=true;btn.textContent="⟳ 更新中…"}
+ centerPopup("更新しています…");
+ try{sessionStorage.setItem("shopping-memo-updated","1")}catch(e){}
+ setTimeout(()=>{
+  try{
+   const u=new URL(location.href);
+   u.searchParams.set("v",String(Date.now()));
+   location.replace(u.toString());
+  }catch(e){location.reload()}
+ },700);
 }
 
 
@@ -1409,7 +1414,7 @@ function settingsHTML(){
   +'<p class="muted small">壊れたバックアップは、今のデータを触らずに拒否します。</p></div>';
  h+='<div class="card"><h2>アプリ</h2>'
   +'<p class="muted">買い物メモ '+APP_VERSION+"</p>"
-  +'<button type="button" class="btn" style="width:100%" onclick="updateApp()">⟳ 更新</button></div>'
+  +'<button type="button" class="btn" style="width:100%" onclick="updateApp(this)">⟳ 更新</button></div>'
   +'<div class="verline">買い物メモ '+APP_VERSION+"</div>";
  return h;
 }
@@ -1439,6 +1444,12 @@ window.addEventListener("storage",e=>{
  if(e.key===MYLIFE_KEY&&ui.view==="list"&&!ui.editingId)render();
 });
 render();
+try{
+ if(sessionStorage.getItem("shopping-memo-updated")){
+  sessionStorage.removeItem("shopping-memo-updated");
+  centerPopup("更新しました\n買い物メモ "+APP_VERSION);
+ }
+}catch(e){}
 /* テスト用に主要な関数を公開する */
 window.ShoppingMemo={APP_VERSION,KEY,QUEUE_KEY,MYLIFE_KEY,CATS,PAYMENTS,STORES,
  getState:()=>state,getUi:()=>ui,totals,validateSend,buildPlan,readMyLife,
