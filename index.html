@@ -179,7 +179,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 /* 買い物メモ v1.1.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.1.23";
+const APP_VERSION="v1.1.24";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -229,7 +229,7 @@ function normalizeState(d){
  try{d=JSON.parse(JSON.stringify(d).replace(/百均/g,"100均"))}catch(e){}
  const s=seedState();
  if(!d||typeof d!=="object"||Array.isArray(d))return s;
- if(Array.isArray(d.items))s.items=d.items.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string")
+ if(Array.isArray(d.items))s.items=d.items.filter(x=>x&&typeof x==="object"&&CATS.some(c=>c.id===x.cat)&&typeof x.name==="string"&&x.name.trim())
   .map(x=>({id:String(x.id||uid()),cat:x.cat,name:x.name,
    price:(x.price===null||x.price===undefined||x.price==="")?null:Math.max(0,Math.round(Number(x.price))||0),
    qty:Math.min(99,Math.max(1,Math.round(Number(x.qty))||1)),checked:!!x.checked}));
@@ -655,12 +655,9 @@ function addItemRow(){
  focusNoScroll($("name-"+item.id));
 }
 function commitEmptyEditing(){
- if(!ui.editingId)return;
- const i=state.items.find(x=>x.id===ui.editingId);
- if(i&&!i.name.trim()){
-  const id=i.id;
-  commit(s=>{s.items=s.items.filter(x=>x.id!==id)},{render:false});
- }
+ /* 空行は全部消す（増えたまま残らないように） */
+ if(state.items.some(x=>!x.name.trim()))
+  commit(s=>{s.items=s.items.filter(x=>x.name.trim())},{render:false});
  ui.editingId=null;
 }
 function onBlankTap(ev){
@@ -670,6 +667,11 @@ function onBlankTap(ev){
  if(Date.now()<ui.suppressBlankUntil)return;
  /* blurが先に来ない環境でも、編集中の行を先に確定させる。
     空行なら消えて終わり、品名があれば次の空行を出す */
+ if(state.items.some(x=>!x.name.trim())&&!(ui.editingId&&state.items.find(x=>x.id===ui.editingId&&x.name.trim()))){
+  ui.editingId=null;
+  commit(s=>{s.items=s.items.filter(x=>x.name.trim())});
+  return;
+ }
  if(ui.editingId){
   const i=state.items.find(x=>x.id===ui.editingId);
   if(i&&!i.name.trim()){
