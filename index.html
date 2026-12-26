@@ -121,6 +121,13 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .receiptrow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line)}
 .receiptrow:first-of-type{border-top:0}
 .receiptrow.off{opacity:.42}
+.sheet.receiptsheet{max-height:58dvh;display:flex;flex-direction:column;overflow:hidden}
+.receiptlist{overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
+.destbtn{flex:1;min-height:56px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;font-weight:700;padding:8px 10px;line-height:1.35}
+.destbtn small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.destbtn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.destbtn.primary small{color:inherit;opacity:.75}
+.destbtn:disabled{opacity:.55}
 .qtybtn{width:48px;height:48px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:24px;line-height:1;padding:0}
 .qtynum{font-size:24px;font-weight:700;min-width:44px;text-align:center}
 .amountline{font-size:15px;color:var(--muted);margin-top:8px}
@@ -199,10 +206,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.4.0 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.5.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.4.0";
+const APP_VERSION="v1.5.0";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -618,14 +625,11 @@ function listHTML(){
  h+='<div class="emptyarea" aria-hidden="true"></div></main>';
  h+='<div class="bottombar"><div class="bottominner">'
   +'<button type="button" class="pillbtn" style="pointer-events:auto;flex:1;min-height:52px;font-size:17px;padding:0 20px;box-shadow:var(--shadow)" onclick="goView(\'history\')">購入履歴</button>';
- const histItems=histSendItems(),ledItems=checkedItems();
- if((histItems.length||ledItems.length)&&!ui.editMode){
+ const sendable=state.items.filter(i=>i.checked&&i.name.trim()&&!(i.sentHist&&i.sentLedger));
+ if(sendable.length&&!ui.editMode){
   const sum=a=>a.reduce((x,i)=>x+itemAmount(i),0);
-  h+='<div style="flex:1;display:flex;flex-direction:column;gap:8px;pointer-events:none">'
-   +(histItems.length?'<button type="button" class="sendbtn" style="background:var(--card);color:var(--text);border:1px solid var(--line)" onclick="openHistoryOnlyConfirm()">購入履歴へ送る<br><span style="font-size:13px;font-weight:600">'+histItems.length+"品・"+yen(sum(histItems))+"</span></button>":"")
-   +(ledItems.length?'<button type="button" class="sendbtn" id="sendbtn" '+(ui.sending?"disabled ":"")
-    +'onclick="openSendConfirm()">家計簿へ送る<br><span style="font-size:13px;font-weight:600">'+ledItems.length+"品・"+yen(sum(ledItems))+"</span></button>":"")
-   +"</div>";
+  h+='<button type="button" class="sendbtn" id="sendbtn" style="flex:1" '+(ui.sending?"disabled ":"")
+   +'onclick="openReceipt()">送る<br><span style="font-size:13px;font-weight:600">'+sendable.length+"品・"+yen(sum(sendable))+"</span></button>";
  }
  h+="</div></div>";
  return h;
@@ -946,53 +950,70 @@ function deductManual(s,items,payment){
 /* ---------- 送る専用レシート画面 ---------- */
 let receipt=null;
 function receiptCandidates(){
- if(!receipt)return[];
- const pool=receipt.mode==="history"?histSendItems():checkedItems();
- return pool.filter(i=>receipt.ids.includes(i.id));
+ return state.items.filter(i=>i.checked&&i.name.trim()&&!(i.sentHist&&i.sentLedger)
+  &&(!receipt||receipt.ids.includes(i.id)));
 }
-function openReceipt(mode){
- const items=mode==="history"?histSendItems():checkedItems();
+function openReceipt(){
+ receipt=null;
+ const items=receiptCandidates();
  if(!items.length){toast("チェックした品がありません",true);return}
- receipt={mode:mode,ids:items.map(i=>i.id),on:{}};
+ receipt={ids:items.map(i=>i.id),on:{},individual:false};
  for(const i of items)receipt.on[i.id]=true;
  renderReceipt();
 }
-function openHistoryOnlyConfirm(){openReceipt("history")}
-function openSendConfirm(){openReceipt("ledger")}
+function openHistoryOnlyConfirm(){openReceipt()}
+function openSendConfirm(){openReceipt()}
 function receiptOnItems(){return receiptCandidates().filter(i=>receipt.on[i.id])}
 function receiptTotal(){return receiptOnItems().reduce((a,i)=>a+itemAmount(i),0)}
 function renderReceipt(){
  if(!receipt)return;
- lockBodyScroll(true);
  const items=receiptCandidates();
+ if(!items.length){closeReceipt();return}
+ lockBodyScroll(true);
  const onItems=receiptOnItems();
- const title=receipt.mode==="history"?"購入履歴へ送る":"家計簿へ送る";
- const dest=receipt.mode==="history"
-  ?"家計簿へは送りません。両方済んだ品はリストから消えます。"
-  :(readMyLife().status==="ok"?"MY LIFEの家計簿へ送ります。":"MY LIFEのデータが読めないため、保留に保存します。設定から送れます。");
+ const ledLeft=onItems.filter(i=>!i.sentLedger);
+ const histLeft=onItems.filter(i=>!i.sentHist);
+ const progress=!onItems.length?"送る品をONにしてね"
+  :ledLeft.length&&histLeft.length?"マイライフと購入履歴、両方これから"
+  :ledLeft.length?"あとマイライフだけ"
+  :histLeft.length?"あと購入履歴だけ":"ONの品は両方済み";
+ const destBtn=(dest,label,left)=>{
+  const done=onItems.length&&!left.length;
+  return '<button type="button" class="destbtn'+(dest==="ledger"?" primary":"")+'" '
+   +(left.length&&!ui.sending?"":"disabled ")
+   +'onclick="sendReceipt(\''+dest+'\')">'
+   +(done?"✓ "+label+"済み":label)
+   +"<small>"+(done?"送り終わっています":left.length+"品・"+yen(left.reduce((a,i)=>a+itemAmount(i),0)))+"</small></button>";
+ };
  let h='<div class="sheetwrap" onclick="if(event.target===this)closeReceipt()">'
-  +'<div class="sheet" role="dialog" aria-modal="true"><h2>'+title+"</h2>"
-  +'<p class="muted" style="margin:0 0 4px">'+esc(state.date)+" ・ "+esc(state.store)+" ・ "+esc(payLabel(state.payment))+"</p>"
-  +'<p class="muted small" style="margin:0 0 8px">'+esc(dest)+"</p><div>";
+  +'<div class="sheet receiptsheet" role="dialog" aria-modal="true"><h2>送る</h2>'
+  +'<p class="muted" style="margin:0 0 2px">'+esc(state.date)+" ・ "+esc(state.store)+" ・ "+esc(payLabel(state.payment))+"</p>"
+  +'<p class="muted small" style="margin:0 0 6px">'+esc(progress)
+  +(readMyLife().status==="ok"?"":"（マイライフが読めないときは保留になります）")+"</p>"
+  +'<div class="receiptlist">';
  for(const i of items){
   const on=!!receipt.on[i.id];
+  const badges=(i.sentLedger?"マイライフ済 ":"")+(i.sentHist?"履歴済":"");
   h+='<div class="receiptrow'+(on?"":" off")+'">'
    +'<button type="button" class="switch'+(on?" on":"")+'" role="switch" aria-checked="'+on+'" aria-label="'+esc(i.name)+'を今回送る" onclick="toggleReceipt(\''+i.id+'\')"></button>'
    +'<span class="histmain"><span class="histname">'+esc(i.name)+(i.qty>1?" ×"+i.qty:"")+"</span>"
-   +'<span class="histsub">'+esc(catOf(i.cat).label)+' ・ 小計 <span id="rc-sub-'+i.id+'">'+yen(itemAmount(i))+"</span></span></span>"
+   +'<span class="histsub">'+esc(catOf(i.cat).label)+' ・ 小計 <span id="rc-sub-'+i.id+'">'+yen(itemAmount(i))+"</span>"
+   +(badges?' ・ <b>'+esc(badges.trim())+"</b>":"")+"</span></span>"
    +'<span class="pricewrap"><input class="priceinput" id="rc-price-'+i.id+'" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done"'
    +' aria-label="'+esc(i.name)+'の単価" value="'+(i.price==null?"":fmt(i.price))+'"'
    +' oninput="onReceiptPrice(\''+i.id+'\',this)"><span class="yen">円</span></span></div>';
  }
  h+="</div>"
-  +'<div style="position:sticky;bottom:0;background:var(--card);padding-top:10px">'
-  +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding:6px 2px 10px">'
+  +'<div style="flex:none;padding-top:8px">'
+  +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding:4px 2px 8px">'
   +'<span class="muted">送る合計（<span id="rc-count">'+onItems.length+"</span>品）</span>"
   +'<b style="font-size:22px" id="rc-total">'+yen(receiptTotal())+"</b></div>"
-  +'<button type="button" class="btn primary" style="width:100%" '+(onItems.length?"":"disabled ")+'onclick="sendReceipt(false)">本当に送る</button>'
-  +'<div class="btnrow"><button type="button" class="btn" '+(onItems.length?"":"disabled ")+'onclick="sendReceipt(true)">個別に送る</button>'
-  +'<button type="button" class="btn" onclick="closeReceipt()">閉じる</button></div>'
-  +'<p class="muted small" style="text-align:center;margin:8px 0 0">個別に送ると、1品ずつ分けて送ります</p>'
+  +'<div style="display:flex;gap:8px">'+destBtn("ledger","マイライフへ送る",ledLeft)
+  +destBtn("history","購入履歴へ送る",histLeft)+"</div>"
+  +'<div style="display:flex;align-items:center;gap:10px;padding:12px 2px 2px">'
+  +'<button type="button" class="switch'+(receipt.individual?" on":"")+'" role="switch" aria-checked="'+receipt.individual+'" aria-label="1品ずつ分けて送る" onclick="toggleReceiptIndividual()"></button>'
+  +'<span>1品ずつ分けて送る</span>'
+  +'<button type="button" class="btn" style="margin-left:auto;padding:0 22px" onclick="closeReceipt()">閉じる</button></div>'
   +"</div></div></div>";
  $("overlay").innerHTML=h;
 }
@@ -1000,6 +1021,11 @@ function closeReceipt(){receipt=null;closeOverlay();render()}
 function toggleReceipt(id){
  if(!receipt)return;
  receipt.on[id]=!receipt.on[id];
+ renderReceipt();
+}
+function toggleReceiptIndividual(){
+ if(!receipt)return;
+ receipt.individual=!receipt.individual;
  renderReceipt();
 }
 function onReceiptPrice(id,el){
@@ -1028,24 +1054,32 @@ function sendHistoryItems(items,individual){
  }
  return true;
 }
-async function sendReceipt(individual){
- if(!receipt||ui.sending)return;
- const mode=receipt.mode;
- const items=receiptOnItems();
- if(!items.length){toast("送る品がONになっていません",true);return}
- if(mode==="ledger"){
-  const v=validateSend(items);
-  if(v.error){toast(v.error,true);return}
+function afterReceiptSend(label,count,amount){
+ render();
+ if(receipt&&receiptCandidates().length){
+  renderReceipt();
+  toast(label+"へ送りました（"+count+"品・"+yen(amount)+"）");
+ }else{
+  receipt=null;closeOverlay();render();
+  centerPopup(label+"へ送りました\n"+count+"品・"+yen(amount));
  }
- receipt=null;closeOverlay();
- if(mode==="history"){
+}
+async function sendReceipt(dest){
+ if(!receipt||ui.sending)return;
+ const individual=receipt.individual;
+ const items=receiptOnItems().filter(i=>dest==="history"?!i.sentHist:!i.sentLedger);
+ if(!items.length){toast("送る品がありません",true);return}
+ const amount=items.reduce((a,i)=>a+itemAmount(i),0);
+ if(dest==="history"){
   const ok=sendHistoryItems(items,individual);
-  render();
-  if(ok)centerPopup("購入履歴へ送りました\n"+items.length+"品・"+yen(items.reduce((a,i)=>a+itemAmount(i),0)));
+  if(ok)afterReceiptSend("購入履歴",items.length,amount);
+  else toast("保存できませんでした",true);
   return;
  }
- ui.sending=true;render();
- let sent=0,queued=false,already=false,error=null;
+ const v=validateSend(items);
+ if(v.error){toast(v.error,true);return}
+ ui.sending=true;renderReceipt();
+ let sent=0,queued=false,error=null;
  try{
   const groups=individual?items.map(i=>[i]):[items];
   for(const group of groups){
@@ -1053,18 +1087,20 @@ async function sendReceipt(individual){
    if(r.error){error=r.error;break}
    sent+=group.length;
    if(r.queued)queued=true;
-   if(r.already)already=true;
   }
  }finally{
   ui.sending=false;
-  if(ui.view==="list")render();
  }
  if(error){
+  render();
+  if(receipt&&receiptCandidates().length)renderReceipt();
   toast((sent?sent+"品は送れました。":"")+error,true);
  }else if(queued){
-  toast("家計簿へは保留中です（設定から送れます）");
+  render();
+  if(receipt&&receiptCandidates().length)renderReceipt();
+  toast("マイライフへは保留中です（設定から送れます）");
  }else{
-  centerPopup((already&&!individual?"送信済みでした":"MY LIFEの家計簿へ送りました")+"\n"+sent+"品");
+  afterReceiptSend("マイライフ",sent,amount);
  }
 }
 async function sendCheckedGroup(items){
