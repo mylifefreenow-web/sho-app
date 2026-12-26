@@ -210,8 +210,8 @@ input.priceinput{width:84px;min-height:44px;text-align:right;padding:6px 8px;bor
 .calinfo b{color:var(--text)}
 .calinfo .hol{color:var(--red);font-weight:700}
 #centerpop{position:fixed;left:0;right:0;top:30dvh;z-index:95;display:flex;justify-content:center;padding:0 24px;pointer-events:none}
-.centerpopmsg{pointer-events:auto;background:var(--text);color:var(--bg);border-radius:20px;padding:22px 26px;font-size:19px;font-weight:700;box-shadow:var(--shadow);max-width:440px;text-align:center;white-space:pre-line;line-height:1.45}
-.centerpopmsg .popicon{display:block;font-size:30px;line-height:1.1;margin-bottom:6px}
+.centerpopmsg{pointer-events:auto;background:var(--text);color:var(--bg);border-radius:16px;padding:10px 16px;font-size:16px;font-weight:600;box-shadow:var(--shadow);max-width:280px;text-align:center;white-space:pre-line;line-height:1.4}
+.centerpopmsg .popicon{display:block;font-size:20px;line-height:1.1;margin-bottom:2px}
 .centerpopmsg.err{background:var(--red-fill);color:#fff}
 .histcard.inlist{background:var(--checked-bg)}
 .inlistbadge{display:inline-block;background:var(--blue-fill);color:#fff;border-radius:999px;font-size:16px;font-weight:700;padding:1px 8px;margin-left:6px;vertical-align:2px;white-space:nowrap}
@@ -257,13 +257,13 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 <div class="audit-progress" id="auditProgress" role="progressbar" aria-label="監査の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="audit-progress-label" id="auditProgressLabel">監査中…</span><div class="audit-progress-track"><div class="audit-progress-fill" id="auditProgressFill"></div></div></div>
 <script>
 "use strict";
-/* 買い物メモ v1.9.4 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.9.5 — 単一ファイル / データはlocalStorageに保存。
    v1.9.4: 3アプリ共通スタイルへ統一（配色表記・ヘッダー縦伸び防止・更新表示文言・監査の進み具合バー・共通スタイル判定追加）。
    v1.9.3: iPhone純正UI化（薄グレー背景・白カード・枠線なし・青は文字色・緑はトグルのみ・赤は削除/警告のみ）。
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.4";
+const APP_VERSION="v1.9.5";
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
