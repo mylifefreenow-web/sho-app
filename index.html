@@ -213,10 +213,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.8.3 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.9.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.8.3";
+const APP_VERSION="v1.9.0";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -390,12 +390,77 @@ function myLifeBalance(d,accountId){
  }
  return bal;
 }
+
+/* ---------- GitHub連携（my-data） ---------- */
+const LINK_KEY="shopping-memo-link-key";
+const LINK_BAL_KEY="shopping-memo-link-balances";
+const LINK_REPO="mylifefreenow-web/my-data";
+function linkKey(){try{return (localStorage.getItem(LINK_KEY)||"").trim()}catch(e){return""}}
+function b64enc(text){const bytes=new TextEncoder().encode(text);let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)}
+function b64dec(b64){const bin=atob(String(b64||"").replace(/\s/g,""));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}
+async function ghReq(path,opt){
+ const key=linkKey();if(!key)throw new Error("連携の鍵が入っていません");
+ const r=await fetch("https://api.github.com/repos/"+LINK_REPO+"/contents/"+path,Object.assign({
+  headers:{Authorization:"Bearer "+key,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
+  cache:"no-store"},opt||{}));
+ return r;
+}
+async function ghGetJSON(path){
+ const r=await ghReq(path);
+ if(r.status===404)return{data:null,sha:null};
+ if(!r.ok)throw new Error("GitHubに接続できません（"+r.status+"）");
+ const j=await r.json();
+ return{data:JSON.parse(b64dec(j.content)),sha:j.sha};
+}
+async function ghPutJSON(path,data,sha,message){
+ const body={message:message,content:b64enc(JSON.stringify(data,null,1))};
+ if(sha)body.sha=sha;
+ const r=await ghReq(path,{method:"PUT",headers:{Authorization:"Bearer "+linkKey(),Accept:"application/vnd.github+json","Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(!r.ok)throw new Error("GitHubへ保存できません（"+r.status+"）");
+ return r.json();
+}
+function cachedLinkBalances(){
+ try{const o=JSON.parse(localStorage.getItem(LINK_BAL_KEY)||"null");
+  return o&&o.balances&&typeof o.balances==="object"?o:null}catch(e){return null}
+}
+let linkBalFetching=false;
+async function fetchLinkBalances(){
+ if(!state.mylifeLink||!linkKey()||linkBalFetching)return;
+ linkBalFetching=true;
+ try{
+  const r=await ghGetJSON("link/balances.json");
+  if(r.data&&r.data.balances){
+   localStorage.setItem(LINK_BAL_KEY,JSON.stringify(r.data));
+   render();
+  }
+ }catch(e){}finally{linkBalFetching=false}
+}
+async function saveLinkKey(){
+ const el=$("set-linkkey");if(!el)return;
+ const v=el.value.trim();
+ try{
+  if(v)localStorage.setItem(LINK_KEY,v);else localStorage.removeItem(LINK_KEY);
+ }catch(e){centerPopup("鍵を保存できませんでした",true);return}
+ centerPopup(v?"連携の鍵を保存しました":"連携の鍵を消しました");
+ if(v){await testLink();fetchLinkBalances()}
+ render();
+}
+async function testLink(){
+ if(!linkKey()){centerPopup("先に連携の鍵を入れてね",true);return}
+ try{
+  const r=await ghReq("link/queue.json");
+  if(r.ok||r.status===404)centerPopup("GitHubとつながっています");
+  else centerPopup("つながりません（"+r.status+"）\n鍵を確認してね",true);
+ }catch(e){centerPopup("つながりません\n通信を確認してね",true)}
+}
 function balancesView(){
  const ml=state.mylifeLink?readMyLife():{status:"off",data:null};
- const out={status:ml.status,values:{}};
+ const gh=state.mylifeLink&&linkKey()?cachedLinkBalances():null;
+ const out={status:gh?"github":ml.status,values:{}};
  for(const p of PAYMENTS){
   const m=parsePrice(state.manualBalances[p.id]);
-  if(m!=null&&!Number.isNaN(m))out.values[p.id]={amount:m,source:"manual"};
+  if(gh&&typeof gh.balances[p.id]==="number")out.values[p.id]={amount:gh.balances[p.id],source:"github"};
+  else if(m!=null&&!Number.isNaN(m))out.values[p.id]={amount:m,source:"manual"};
   else if(ml.status==="ok"&&ml.data.accounts.some(a=>a&&a.id===p.id))
    out.values[p.id]={amount:myLifeBalance(ml.data,p.id),source:"mylife"};
   else out.values[p.id]={amount:null,source:"none"};
@@ -477,6 +542,18 @@ async function dualSaveMyLifeIDB(text){
 }
 /* 計画をMY LIFEへ書く。戻り値: {ok} / {queued} / {error} */
 async function writePlanToMyLife(plan){
+ if(linkKey()){
+  try{
+   const cur=await ghGetJSON("link/queue.json");
+   const list=Array.isArray(cur.data)?cur.data:[];
+   if(list.some(x=>x&&x.batchId===plan.batchId))return{ok:true,already:true};
+   list.push(Object.assign({},plan,{queuedAt:new Date().toISOString(),from:"shopping-memo"}));
+   await ghPutJSON("link/queue.json",list,cur.sha,"買い物メモから送信 "+plan.batchId);
+   return{ok:true,via:"github"};
+  }catch(e){
+   return{error:"GitHubへ送れませんでした。\n"+(e&&e.message?e.message:"通信を確認してね")+"\nもう一度送ってね"};
+  }
+ }
  const ml=readMyLife();
  if(ml.status!=="ok")return{queued:true,reason:ml.status};
  const d=ml.data;
@@ -564,7 +641,7 @@ function balancesHTML(){
  }
  h+="</div>";
  if(bv.status==="off")h+='<div class="linknote">MY LIFE統合OFF（設定の控えを表示）</div>';
- else if(bv.status==="ok")h+='<div class="linknote">残高はMY LIFEと連動中</div>';
+ else if(bv.status==="ok"||bv.status==="github")h+='<div class="linknote">残高はMY LIFEと連動中</div>';
  else if(bv.status==="absent")h+='<div class="linknote">MY LIFEの残高は読めていません（設定の控えを表示）</div>';
  else h+='<div class="linknote">MY LIFEのデータを読み取れませんでした（設定の控えを表示）</div>';
  return h;
@@ -1105,7 +1182,7 @@ async function sendReceipt(dest,confirmed){
     +"</ul>"
     +'<p class="confirmTotal">合計：'+yen(amount)+"</p>"
     +(individual?'<p class="submsg">1品ずつ分けて送ります</p>':"")
-    +(dest==="ledger"&&readMyLife().status!=="ok"?'<p class="submsg">MY LIFEが読めないため保留になります</p>':""),
+    +(dest==="ledger"&&!linkKey()&&readMyLife().status!=="ok"?'<p class="submsg">MY LIFEが読めないため保留になります</p>':""),
    cancel:"やめる",ok:"本当に送る",
    onOk:()=>{sendReceipt(dest,true)}});
   return;
@@ -1787,6 +1864,14 @@ function settingsHTML(){
     +esc(state.manualBalances[p.id]?fmt(parsePrice(state.manualBalances[p.id])||0):"")+'" oninput="fmtPriceInput(this)"></div>').join("")
   +"</div>"
   +'<button type="button" class="btn primary" style="width:100%" onclick="saveManualBalances()">控えを保存</button></div>';
+ h+='<div class="card"><h2>MY LIFE連携の鍵</h2>'
+  +'<p class="muted small">GitHubの非公開データ（my-data）へ送るための鍵。iPhoneの中だけに保存され、バックアップには入りません。</p>'
+  +'<div class="field" style="margin:0"><span class="lab">連携の鍵</span>'
+  +'<input type="password" id="set-linkkey" autocomplete="off" placeholder="鍵を貼り付け" value="'+esc(linkKey())+'"></div>'
+  +'<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn primary" style="flex:1" onclick="saveLinkKey()">鍵を保存</button>'
+  +'<button type="button" class="btn" style="flex:1" onclick="testLink()">接続テスト</button></div>'
+  +(linkKey()?'<p class="muted small">鍵は入っています。「MY LIFEへ」はGitHub経由で送ります。</p>':'<p class="muted small">鍵が入っていない間は、今まで通り保留になります。</p>')
+  +"</div>";
  h+='<div class="card"><h2>MY LIFEへの送信</h2>'
   +(queue.length
     ?'<p>保留中が'+queue.length+'件あります。</p>'
@@ -1847,7 +1932,7 @@ function saveManualBalances(){
 /* ---------- 起動 ---------- */
 document.addEventListener("visibilitychange",()=>{
  if(!document.hidden&&ui.view==="list"&&!ui.editingId)render();
- if(!document.hidden)checkAutoUpdate();
+ if(!document.hidden){checkAutoUpdate();fetchLinkBalances()}
 });
 window.addEventListener("focus",()=>checkAutoUpdate());
 setInterval(()=>checkAutoUpdate(),5*60*1000);
@@ -1864,6 +1949,7 @@ try{
 }catch(e){}
 render();
 setTimeout(()=>checkAutoUpdate(),3000);
+setTimeout(()=>fetchLinkBalances(),1500);
 try{
  if(sessionStorage.getItem("shopping-memo-updated")){
   sessionStorage.removeItem("shopping-memo-updated");
@@ -1873,7 +1959,7 @@ try{
 /* テスト用に主要な関数を公開する */
 window.ShoppingMemo={APP_VERSION,KEY,QUEUE_KEY,MYLIFE_KEY,CATS,PAYMENTS,STORES,
  getState:()=>state,getUi:()=>ui,totals,validateSend,buildPlan,readMyLife,
- myLifeBalance,balancesView,writePlanToMyLife,queuePlan,readQueue,
+ myLifeBalance,balancesView,writePlanToMyLife,queuePlan,readQueue,linkKey,b64enc,b64dec,
  makeBackup,validateBackup,countsOf,filteredHistory,periodRange,foodBudgetUsed,
  sendReceipt,openReceipt,render,commit,jpHolidays,holidayName,openCalendar,pickDate,
  centerPopup,backupFileName,restoreFromText};
