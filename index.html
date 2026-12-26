@@ -99,7 +99,7 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .dialog{background:var(--card);border-radius:18px;max-width:420px;width:100%;padding:20px;box-shadow:var(--shadow)}
 .dialog p{margin:0 0 8px}
 .dialog .mainmsg{font-size:17px;font-weight:600}
-.dialog .submsg{color:var(--muted);font-size:14px;white-space:pre-line}
+.dialog .submsg{color:var(--muted);font-size:16px;white-space:pre-line}
 .btnrow{display:flex;gap:10px;margin-top:16px}
 .btn{flex:1;min-height:46px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:16px;font-weight:600;padding:8px 12px}
 .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -208,10 +208,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.6.1 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.6.2 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.6.1";
+const APP_VERSION="v1.6.2";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
