@@ -114,6 +114,13 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .balgrid .field{margin:0}
 .field .lab{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .qtyrow{display:flex;align-items:center;gap:14px}
+.switch{width:51px;height:31px;border-radius:999px;border:0;background:var(--soft);position:relative;flex:none;padding:0;transition:background .2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28);transition:left .2s}
+.switch.on{background:var(--green)}
+.switch.on::after{left:22px}
+.receiptrow{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line)}
+.receiptrow:first-of-type{border-top:0}
+.receiptrow.off{opacity:.42}
 .qtybtn{width:48px;height:48px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-size:24px;line-height:1;padding:0}
 .qtynum{font-size:24px;font-weight:700;min-width:44px;text-align:center}
 .amountline{font-size:15px;color:var(--muted);margin-top:8px}
@@ -192,10 +199,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.3.2 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.4.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.3.2";
+const APP_VERSION="v1.4.0";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -391,13 +398,13 @@ function writeQueue(list){
  if(localStorage.getItem(QUEUE_KEY)!==text)throw new Error("保留の保存を確認できませんでした");
 }
 /* ---------- 送信計画 ---------- */
-function validateSend(){
- const items=checkedItems();
+function validateSend(itemsOpt){
+ const items=itemsOpt||checkedItems();
  if(!items.length)return{error:"チェックした品がありません。買った品にチェックを入れてね"};
  const noName=items.filter(i=>!i.name.trim());
  if(noName.length)return{error:"商品名が空の項目があります。商品名を入れるか、チェックを外してね"};
  const noPrice=items.filter(i=>i.price==null||!(i.price>0));
- if(noPrice.length)return{error:"値段が入っていない品があります："+noPrice.map(i=>i.name).join("、")+"\n右端に値段を入れてね"};
+ if(noPrice.length)return{error:"値段が入っていない品があります："+noPrice.map(i=>i.name).join("、")+"\n値段を入れてね"};
  if(!isValidDate(state.date))return{error:"購入日が正しくありません。日付を選び直してね"};
  if(!PAYMENTS.some(p=>p.id===state.payment))return{error:"支払い方法を選んでね"};
  if(!state.store)return{error:"買う場所を選んでね"};
@@ -927,96 +934,168 @@ function deleteFromDetail(){
 /* ---------- 家計簿へ送る ---------- */
 function deductManual(s,items,payment){
  for(const it of items){
-  if(it.balDeducted)continue;
+  const x=s.items.find(y=>y.id===it.id);
+  /* plan側はコピーなので、実データ側のbalDeductedも必ず見る（二重引き落とし防止） */
+  if(it.balDeducted||(x&&x.balDeducted))continue;
   const cur=parsePrice(s.manualBalances[payment]);
-  if(cur!=null&&!Number.isNaN(cur))s.manualBalances[payment]=String(cur-itemAmount(it));
-  const x=s.items.find(y=>y.id===it.id);if(x)x.balDeducted=true;
+  const amt=(it.amount!=null?it.amount:itemAmount(it));
+  if(cur!=null&&!Number.isNaN(cur))s.manualBalances[payment]=String(cur-amt);
+  if(x)x.balDeducted=true;
  }
 }
-function openHistoryOnlyConfirm(){
- const items=histSendItems();
+/* ---------- 送る専用レシート画面 ---------- */
+let receipt=null;
+function receiptCandidates(){
+ if(!receipt)return[];
+ const pool=receipt.mode==="history"?histSendItems():checkedItems();
+ return pool.filter(i=>receipt.ids.includes(i.id));
+}
+function openReceipt(mode){
+ const items=mode==="history"?histSendItems():checkedItems();
  if(!items.length){toast("チェックした品がありません",true);return}
- const total=items.reduce((a,i)=>a+itemAmount(i),0);
- showDialog({main:"購入履歴へ送りますか？",
-  sub:state.date+" ・ "+state.store+" ・ "+payLabel(state.payment)+"\n"+items.length+"品・"+yen(total)
-   +"\n家計簿へは送りません。家計簿だけに送ります。履歴へも送りたいときは、続けて「購入履歴へ送る」を押してね。両方済んだ品はリストから消えます。",
-  cancel:"キャンセル",ok:"送る",
-  onOk:()=>{
-   const ids=new Set(items.map(i=>i.id));
-   const ok=commit(s=>{
-    for(const it of items)
-     s.history.push({id:uid(),batchId:"",cat:it.cat,name:it.name,qty:it.qty,
-      unitPrice:it.price||0,amount:itemAmount(it),
-      date:state.date,store:state.store,payment:state.payment});
-    deductManual(s,items,state.payment);
-    for(const x of s.items)if(ids.has(x.id))x.sentHist=true;
-    s.items=s.items.filter(x=>!(x.sentHist&&x.sentLedger));
-   });
-   if(ok)centerPopup("購入履歴へ送りました");
-  }});
+ receipt={mode:mode,ids:items.map(i=>i.id),on:{}};
+ for(const i of items)receipt.on[i.id]=true;
+ renderReceipt();
 }
-function openSendConfirm(){
- const v=validateSend();
- if(v.error){toast(v.error,true);return}
- const plan=buildPlan(v.items,"preview");
- const lines=plan.recs.map(r=>r.catName+"　"+yen(r.amount)).join("\n");
- const ml=readMyLife();
- const dest=ml.status==="ok"
-  ?"MY LIFEの家計簿へ送ります。"
-  :"MY LIFEのデータが読めないため、保留に保存します。\nMY LIFEと同じ場所で開いたら、設定から送れます。";
- showDialog({
-  main:"家計簿へ送りますか？",
-  sub:state.date+" ・ "+state.store+" ・ "+payLabel(state.payment)+"\n"
-   +lines+"\n合計　"+yen(plan.total)+"\n"+dest
-   +"\nチェックした品は購入履歴へ移り、未チェックはリストに残ります。",
-  cancel:"キャンセル",ok:"送る",
-  onOk:()=>{sendChecked()}
- });
+function openHistoryOnlyConfirm(){openReceipt("history")}
+function openSendConfirm(){openReceipt("ledger")}
+function receiptOnItems(){return receiptCandidates().filter(i=>receipt.on[i.id])}
+function receiptTotal(){return receiptOnItems().reduce((a,i)=>a+itemAmount(i),0)}
+function renderReceipt(){
+ if(!receipt)return;
+ lockBodyScroll(true);
+ const items=receiptCandidates();
+ const onItems=receiptOnItems();
+ const title=receipt.mode==="history"?"購入履歴へ送る":"家計簿へ送る";
+ const dest=receipt.mode==="history"
+  ?"家計簿へは送りません。両方済んだ品はリストから消えます。"
+  :(readMyLife().status==="ok"?"MY LIFEの家計簿へ送ります。":"MY LIFEのデータが読めないため、保留に保存します。設定から送れます。");
+ let h='<div class="sheetwrap" onclick="if(event.target===this)closeReceipt()">'
+  +'<div class="sheet" role="dialog" aria-modal="true"><h2>'+title+"</h2>"
+  +'<p class="muted" style="margin:0 0 4px">'+esc(state.date)+" ・ "+esc(state.store)+" ・ "+esc(payLabel(state.payment))+"</p>"
+  +'<p class="muted small" style="margin:0 0 8px">'+esc(dest)+"</p><div>";
+ for(const i of items){
+  const on=!!receipt.on[i.id];
+  h+='<div class="receiptrow'+(on?"":" off")+'">'
+   +'<button type="button" class="switch'+(on?" on":"")+'" role="switch" aria-checked="'+on+'" aria-label="'+esc(i.name)+'を今回送る" onclick="toggleReceipt(\''+i.id+'\')"></button>'
+   +'<span class="histmain"><span class="histname">'+esc(i.name)+(i.qty>1?" ×"+i.qty:"")+"</span>"
+   +'<span class="histsub">'+esc(catOf(i.cat).label)+' ・ 小計 <span id="rc-sub-'+i.id+'">'+yen(itemAmount(i))+"</span></span></span>"
+   +'<span class="pricewrap"><input class="priceinput" id="rc-price-'+i.id+'" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done"'
+   +' aria-label="'+esc(i.name)+'の単価" value="'+(i.price==null?"":fmt(i.price))+'"'
+   +' oninput="onReceiptPrice(\''+i.id+'\',this)"><span class="yen">円</span></span></div>';
+ }
+ h+="</div>"
+  +'<div style="position:sticky;bottom:0;background:var(--card);padding-top:10px">'
+  +'<div style="display:flex;justify-content:space-between;align-items:baseline;padding:6px 2px 10px">'
+  +'<span class="muted">送る合計（<span id="rc-count">'+onItems.length+"</span>品）</span>"
+  +'<b style="font-size:22px" id="rc-total">'+yen(receiptTotal())+"</b></div>"
+  +'<button type="button" class="btn primary" style="width:100%" '+(onItems.length?"":"disabled ")+'onclick="sendReceipt(false)">本当に送る</button>'
+  +'<div class="btnrow"><button type="button" class="btn" '+(onItems.length?"":"disabled ")+'onclick="sendReceipt(true)">個別に送る</button>'
+  +'<button type="button" class="btn" onclick="closeReceipt()">閉じる</button></div>'
+  +'<p class="muted small" style="text-align:center;margin:8px 0 0">個別に送ると、1品ずつ分けて送ります</p>'
+  +"</div></div></div>";
+ $("overlay").innerHTML=h;
 }
-async function sendChecked(){
- if(ui.sending)return;
- const v=validateSend();
- if(v.error){toast(v.error,true);return}
- ui.sending=true;render();
- try{
-  const itemIds=v.items.map(i=>i.id);
-  let batchId=null;
-  if(state.pendingBatch&&JSON.stringify(state.pendingBatch.itemIds)===JSON.stringify(itemIds))
-   batchId=state.pendingBatch.batchId;
-  else{
-   batchId="sm-"+uid();
-   const ok=commit(s=>{s.pendingBatch={batchId:batchId,itemIds:itemIds}},{render:false});
-   if(!ok)return;
-  }
-  const plan=buildPlan(v.items,batchId);
-  const r=await writePlanToMyLife(plan);
-  if(r.error){toast(r.error,true);return}
-  let queued=false;
-  if(r.queued){
-   if(!queuePlan(plan)){
-    toast("保留の保存に失敗しました。送信を中止しました",true);return;
-   }
-   queued=true;
-  }
+function closeReceipt(){receipt=null;closeOverlay();render()}
+function toggleReceipt(id){
+ if(!receipt)return;
+ receipt.on[id]=!receipt.on[id];
+ renderReceipt();
+}
+function onReceiptPrice(id,el){
+ const v=fmtPriceInput(el);
+ const i=state.items.find(x=>x.id===id);if(!i)return;
+ i.price=(v!=null&&v>0)?v:null;
+ if(!persist())toast("保存できませんでした",true);
+ const sub=$("rc-sub-"+id);if(sub)sub.textContent=yen(itemAmount(i));
+ const tot=$("rc-total");if(tot)tot.textContent=yen(receiptTotal());
+}
+function sendHistoryItems(items,individual){
+ const groups=individual?items.map(i=>[i]):[items];
+ for(const group of groups){
+  const ids=new Set(group.map(i=>i.id));
+  const batchId="sm-"+uid();
   const ok=commit(s=>{
-   const sentIds=new Set(plan.items.map(x=>x.id));
-   deductManual(s,plan.items,state.payment);
-   for(const x of s.items)if(sentIds.has(x.id))x.sentLedger=true;
+   for(const it of group)
+    s.history.push({id:uid(),batchId:batchId,cat:it.cat,name:it.name,qty:it.qty,
+     unitPrice:it.price||0,amount:itemAmount(it),
+     date:state.date,store:state.store,payment:state.payment});
+   deductManual(s,group,state.payment);
+   for(const x of s.items)if(ids.has(x.id))x.sentHist=true;
    s.items=s.items.filter(x=>!(x.sentHist&&x.sentLedger));
-   s.pendingBatch=null;
   },{render:false});
-  if(!ok){
-   toast("家計簿への送信は済んでいますが、リストの更新に失敗しました。もう一度「家計簿へ送る」を押すと、二重送信せずに続きが完了します",true);
-   return;
-  }
+  if(!ok)return false;
+ }
+ return true;
+}
+async function sendReceipt(individual){
+ if(!receipt||ui.sending)return;
+ const mode=receipt.mode;
+ const items=receiptOnItems();
+ if(!items.length){toast("送る品がONになっていません",true);return}
+ if(mode==="ledger"){
+  const v=validateSend(items);
+  if(v.error){toast(v.error,true);return}
+ }
+ receipt=null;closeOverlay();
+ if(mode==="history"){
+  const ok=sendHistoryItems(items,individual);
   render();
-  toast(queued
-   ?"家計簿へは保留中です（設定から送れます）"
-   :(r.already?"送信済みでした":"MY LIFEの家計簿へ送りました"));
+  if(ok)centerPopup("購入履歴へ送りました\n"+items.length+"品・"+yen(items.reduce((a,i)=>a+itemAmount(i),0)));
+  return;
+ }
+ ui.sending=true;render();
+ let sent=0,queued=false,already=false,error=null;
+ try{
+  const groups=individual?items.map(i=>[i]):[items];
+  for(const group of groups){
+   const r=await sendCheckedGroup(group);
+   if(r.error){error=r.error;break}
+   sent+=group.length;
+   if(r.queued)queued=true;
+   if(r.already)already=true;
+  }
  }finally{
   ui.sending=false;
   if(ui.view==="list")render();
  }
+ if(error){
+  toast((sent?sent+"品は送れました。":"")+error,true);
+ }else if(queued){
+  toast("家計簿へは保留中です（設定から送れます）");
+ }else{
+  centerPopup((already&&!individual?"送信済みでした":"MY LIFEの家計簿へ送りました")+"\n"+sent+"品");
+ }
+}
+async function sendCheckedGroup(items){
+ const v=validateSend(items);
+ if(v.error)return{error:v.error};
+ const itemIds=v.items.map(i=>i.id);
+ let batchId=null;
+ if(state.pendingBatch&&JSON.stringify(state.pendingBatch.itemIds)===JSON.stringify(itemIds))
+  batchId=state.pendingBatch.batchId;
+ else{
+  batchId="sm-"+uid();
+  const ok=commit(s=>{s.pendingBatch={batchId:batchId,itemIds:itemIds}},{render:false});
+  if(!ok)return{error:"保存できませんでした。送信を中止しました"};
+ }
+ const plan=buildPlan(v.items,batchId);
+ const r=await writePlanToMyLife(plan);
+ if(r.error)return{error:r.error};
+ let queued=false;
+ if(r.queued){
+  if(!queuePlan(plan))return{error:"保留の保存に失敗しました。送信を中止しました"};
+  queued=true;
+ }
+ const ok=commit(s=>{
+  const sentIds=new Set(plan.items.map(x=>x.id));
+  deductManual(s,plan.items,state.payment);
+  for(const x of s.items)if(sentIds.has(x.id))x.sentLedger=true;
+  s.items=s.items.filter(x=>!(x.sentHist&&x.sentLedger));
+  s.pendingBatch=null;
+ },{render:false});
+ if(!ok)return{error:"家計簿への送信は済んでいますが、リストの更新に失敗しました。もう一度送ると、二重送信せずに続きが完了します"};
+ return{ok:true,queued:queued,already:!!r.already};
 }
 /* ---------- 共有 ---------- */
 function shareText(){
@@ -1678,7 +1757,7 @@ window.ShoppingMemo={APP_VERSION,KEY,QUEUE_KEY,MYLIFE_KEY,CATS,PAYMENTS,STORES,
  getState:()=>state,getUi:()=>ui,totals,validateSend,buildPlan,readMyLife,
  myLifeBalance,balancesView,writePlanToMyLife,queuePlan,readQueue,
  makeBackup,validateBackup,countsOf,filteredHistory,periodRange,foodBudgetUsed,
- sendChecked,render,commit,jpHolidays,holidayName,openCalendar,pickDate,
+ sendReceipt,openReceipt,render,commit,jpHolidays,holidayName,openCalendar,pickDate,
  centerPopup,backupFileName,restoreFromText};
 </script>
 </body>
