@@ -101,8 +101,9 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .dialog .mainmsg{font-size:17px;font-weight:600}
 .dialog .submsg{color:var(--muted);font-size:16px;white-space:pre-line}
 .dialog .mainmsg.blue{color:var(--blue)}
-.confirmList{list-style:none;margin:10px 0 6px;padding:0;color:var(--muted);font-size:16px}
-.confirmList li{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.confirmList{list-style:none;margin:10px 0 6px;padding:0;color:var(--muted);font-size:16px;border:1.5px solid var(--blue);border-radius:10px;overflow:hidden}
+.confirmList li{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-top:1px solid color-mix(in srgb,var(--blue) 45%,transparent)}
+.confirmList li:first-child{border-top:0}
 .confirmTotal{font-size:19px;font-weight:700;color:var(--text);margin:8px 0}
 .btnrow{display:flex;gap:10px;margin-top:16px}
 .btn{flex:1;min-height:46px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:16px;font-weight:600;padding:8px 12px}
@@ -212,10 +213,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.6.3 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.6.4 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.6.3";
+const APP_VERSION="v1.6.4";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1088,7 +1089,7 @@ async function sendReceipt(dest,confirmed){
     +'<ul class="confirmList">'
     +items.map(i=>"<li><span>・"+esc(i.name+(i.qty>1?" ×"+i.qty:""))+"</span><span>"+yen(itemAmount(i))+"</span></li>").join("")
     +"</ul>"
-    +'<p class="confirmTotal">合計　'+yen(amount)+"</p>"
+    +'<p class="confirmTotal">合計：'+yen(amount)+"</p>"
     +(individual?'<p class="submsg">1品ずつ分けて送ります</p>':"")
     +(dest==="ledger"&&readMyLife().status!=="ok"?'<p class="submsg">MY LIFEが読めないため保留になります</p>':""),
    cancel:"やめる",ok:"本当に送る",
