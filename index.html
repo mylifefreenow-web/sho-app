@@ -100,6 +100,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 .dialog p{margin:0 0 8px}
 .dialog .mainmsg{font-size:17px;font-weight:600}
 .dialog .submsg{color:var(--muted);font-size:16px;white-space:pre-line}
+.dialog .mainmsg.blue{color:var(--blue)}
+.confirmList{list-style:none;margin:10px 0 6px;padding:0;color:var(--muted);font-size:16px}
+.confirmList li{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
+.confirmTotal{font-size:19px;font-weight:700;color:var(--text);margin:8px 0}
 .btnrow{display:flex;gap:10px;margin-top:16px}
 .btn{flex:1;min-height:46px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:16px;font-weight:600;padding:8px 12px}
 .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
@@ -208,10 +212,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.6.2 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.6.3 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.6.2";
+const APP_VERSION="v1.6.3";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -851,8 +855,8 @@ let dialogOnOk=null;
 function showDialog(o){
  dialogOnOk=o.onOk||null;lockBodyScroll(true);
  $("overlay").innerHTML='<div class="dialogwrap" role="dialog" aria-modal="true"><div class="dialog">'
-  +'<p class="mainmsg">'+esc(o.main)+"</p>"
-  +(o.sub?'<p class="submsg">'+esc(o.sub)+"</p>":"")
+  +'<p class="mainmsg'+(o.titleBlue?" blue":"")+'">'+esc(o.main)+"</p>"
+  +(o.html||(o.sub?'<p class="submsg">'+esc(o.sub)+"</p>":""))
   +'<div class="btnrow"><button type="button" class="btn" onclick="closeOverlay()">'+esc(o.cancel||"キャンセル")+"</button>"
   +'<button type="button" class="btn '+(o.danger?"danger":"primary")+'" onclick="dialogOk()">'+esc(o.ok||"OK")+"</button></div>"
   +"</div></div>";
@@ -1079,12 +1083,14 @@ async function sendReceipt(dest,confirmed){
    if(v.error){toast(v.error,true);return}
   }
   const label=dest==="history"?"購入履歴":"MY LIFE";
-  showDialog({main:label+"へ送りますか？",
-   sub:state.date+" ・ "+state.store+" ・ "+payLabel(state.payment)+"\n"
-    +items.map(i=>i.name+(i.qty>1?" ×"+i.qty:"")+"　"+yen(itemAmount(i))).join("\n")
-    +"\n合計　"+yen(amount)
-    +(individual?"\n1品ずつ分けて送ります":"")
-    +(dest==="ledger"&&readMyLife().status!=="ok"?"\nMY LIFEが読めないため保留になります":""),
+  showDialog({main:label+"へ送りますか？",titleBlue:dest==="history",
+   html:'<p class="submsg">'+esc(state.date+" ・ "+state.store+" ・ "+payLabel(state.payment))+"</p>"
+    +'<ul class="confirmList">'
+    +items.map(i=>"<li><span>・"+esc(i.name+(i.qty>1?" ×"+i.qty:""))+"</span><span>"+yen(itemAmount(i))+"</span></li>").join("")
+    +"</ul>"
+    +'<p class="confirmTotal">合計　'+yen(amount)+"</p>"
+    +(individual?'<p class="submsg">1品ずつ分けて送ります</p>':"")
+    +(dest==="ledger"&&readMyLife().status!=="ok"?'<p class="submsg">MY LIFEが読めないため保留になります</p>':""),
    cancel:"やめる",ok:"本当に送る",
    onOk:()=>{sendReceipt(dest,true)}});
   return;
