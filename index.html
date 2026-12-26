@@ -213,10 +213,10 @@ textarea{min-height:96px;resize:vertical;line-height:1.4}
 <div id="centerpop" aria-live="assertive"></div>
 <script>
 "use strict";
-/* 買い物メモ v1.7.1 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.8.0 — 単一ファイル / データはlocalStorageに保存。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.7.1";
+const APP_VERSION="v1.8.0";
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
 const MYLIFE_KEY="mylife-rebuild-v1";
@@ -1217,6 +1217,36 @@ function updateApp(btn){
   }catch(e){location.reload()}
  },700);
 }
+/* 自動更新：新しい版を見つけたら自動で読み込み直す（更新ボタンは据え置き） */
+let autoUpdateChecking=false;
+function versionNum(v){return String(v||"").replace(/^v/,"").split(".").map(n=>parseInt(n,10)||0)}
+function isNewerVersion(v){
+ const a=versionNum(v),b=versionNum(APP_VERSION);
+ for(let i=0;i<3;i++){if((a[i]||0)>(b[i]||0))return true;if((a[i]||0)<(b[i]||0))return false}
+ return false;
+}
+async function checkAutoUpdate(){
+ if(autoUpdateChecking||document.hidden||ui.sending||receipt)return;
+ const ae=document.activeElement;
+ if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+ autoUpdateChecking=true;
+ try{
+  const u=new URL(location.href);
+  u.searchParams.set("check",String(Date.now()));
+  const res=await fetch(u.toString(),{cache:"no-store"});
+  if(!res.ok)return;
+  const text=await res.text();
+  const m=text.match(/APP_VERSION\s*=\s*"(v[0-9.]+)"/);
+  if(!m||!isNewerVersion(m[1]))return;
+  if(sessionStorage.getItem("shopping-memo-auto")==m[1])return;
+  sessionStorage.setItem("shopping-memo-auto",m[1]);
+  sessionStorage.setItem("shopping-memo-updated","1");
+  sessionStorage.setItem("shopping-memo-restore",JSON.stringify({view:ui.view,cat:ui.cat}));
+  const u2=new URL(location.href);
+  u2.searchParams.set("v",String(Date.now()));
+  location.replace(u2.toString());
+ }catch(e){}finally{autoUpdateChecking=false}
+}
 
 
 /* ---------- 日本の祝日・購入日カレンダー ---------- */
@@ -1817,11 +1847,23 @@ function saveManualBalances(){
 /* ---------- 起動 ---------- */
 document.addEventListener("visibilitychange",()=>{
  if(!document.hidden&&ui.view==="list"&&!ui.editingId)render();
+ if(!document.hidden)checkAutoUpdate();
 });
+window.addEventListener("focus",()=>checkAutoUpdate());
+setInterval(()=>checkAutoUpdate(),5*60*1000);
 window.addEventListener("storage",e=>{
  if(e.key===MYLIFE_KEY&&ui.view==="list"&&!ui.editingId)render();
 });
+try{
+ const rs=sessionStorage.getItem("shopping-memo-restore");
+ if(rs){sessionStorage.removeItem("shopping-memo-restore");
+  const r=JSON.parse(rs);
+  if(r&&CATS.some(c=>c.id===r.cat))ui.cat=r.cat;
+  if(r&&["list","history","settings"].includes(r.view))ui.view=r.view;
+ }
+}catch(e){}
 render();
+setTimeout(()=>checkAutoUpdate(),3000);
 try{
  if(sessionStorage.getItem("shopping-memo-updated")){
   sessionStorage.removeItem("shopping-memo-updated");
