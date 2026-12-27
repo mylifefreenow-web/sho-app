@@ -1,3 +1,4 @@
+const SWIPE_W=164;
 
 "use strict";
 /* 買い物メモ v1.9.12: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
@@ -677,9 +678,9 @@ function onDateChange(el){
  commit(s=>{s.date=el.value});
 }
 let swipeStartPos=null;
-function swipeStart(ev){const t=ev.touches&&ev.touches[0];if(t)swipeStartPos={x:t.clientX,y:t.clientY,at:Date.now(),el:ev.currentTarget,base:ev.currentTarget&&ev.currentTarget.classList.contains("swipe-open")?-164:0}}
-function swipeMove(ev){const st=swipeStartPos,t=ev.touches&&ev.touches[0];if(!st||!t||!st.el)return;const dx=t.clientX-st.x,dy=t.clientY-st.y;if(Math.abs(dx)>4&&Math.abs(dx)>Math.abs(dy)){st.el.style.transition="none";const raw=(st.base||0)+dx;const r=raw<-164?-164+(raw+164)*.35:raw>0?raw*.45:raw;st.el.style.transform="translateX("+r+"px)"}}
-function swipeEnd(ev,key){const st=swipeStartPos;swipeStartPos=null;const t=ev.changedTouches&&ev.changedTouches[0];if(!st||!t)return;const dx=t.clientX-st.x,vel=dx/Math.max(1,Date.now()-(st.at||Date.now()));const willOpen=dx<0&&(Math.abs(dx)>=40||vel<-.35)&&Math.abs(t.clientY-st.y)<60;if(st.el){st.el.style.transition="";st.el.style.transform=willOpen?"translateX(-164px)":""}if(willOpen){ui.swipeOpenKey=key;setTimeout(render,300)}else{ui.swipeOpenKey=null;if(st.el)setTimeout(()=>{if(st.el.isConnected)render()},300)}}
+function swipeStart(ev){const t=ev.touches&&ev.touches[0];if(t)swipeStartPos={x:t.clientX,y:t.clientY,at:Date.now(),el:ev.currentTarget,base:ev.currentTarget&&ev.currentTarget.classList.contains("swipe-open")?-SWIPE_W:0}}
+function swipeMove(ev){const st=swipeStartPos,t=ev.touches&&ev.touches[0];if(!st||!t||!st.el)return;const dx=t.clientX-st.x,dy=t.clientY-st.y;if(Math.abs(dx)>4&&Math.abs(dx)>Math.abs(dy)){st.el.style.transition="none";const raw=(st.base||0)+dx;const r=raw<-SWIPE_W?-SWIPE_W+(raw+SWIPE_W)*.35:raw>0?raw*.45:raw;st.el.style.transform="translateX("+r+"px)"}}
+function swipeEnd(ev,key){const st=swipeStartPos;swipeStartPos=null;const t=ev.changedTouches&&ev.changedTouches[0];if(!st||!t)return;const dx=t.clientX-st.x,vel=dx/Math.max(1,Date.now()-(st.at||Date.now()));const willOpen=dx<0&&(Math.abs(dx)>=40||vel<-.35)&&Math.abs(t.clientY-st.y)<60;if(st.el){st.el.style.transition="";st.el.style.transform=willOpen?"translateX(-SWIPE_Wpx)":""}if(willOpen){ui.swipeOpenKey=key;setTimeout(render,300)}else{ui.swipeOpenKey=null;if(st.el)setTimeout(()=>{if(st.el.isConnected)render()},300)}}
 function swipeCancel(){const st=swipeStartPos;swipeStartPos=null;if(st&&st.el){st.el.style.transition="";st.el.style.transform=""}}
 function deleteItem(id){
  const i=state.items.find(x=>x.id===id);if(!i)return;
