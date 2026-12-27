@@ -31,9 +31,8 @@ header.top{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--headb
 .verrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
 .headtitle{min-width:0}
 .headsub{display:block;font-size:16px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.headbtns{display:flex;gap:0;align-items:center;margin-left:auto;flex:none;background:var(--card);border-radius:999px;padding:3px}
-.headbtns button{white-space:nowrap;height:44px;min-height:44px;min-width:44px;font-size:16px;font-weight:600;padding:0 5px;background:transparent;border-radius:999px;position:relative}
-.headbtns button+button::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--line)}
+.headbtns{display:flex;gap:8px;align-items:center;margin-left:auto;flex:none;background:transparent;border-radius:0;padding:0}
+.headbtns button{white-space:nowrap;height:44px;min-height:44px;min-width:44px;font-size:16px;font-weight:600;padding:0 12px;background:var(--card);border-radius:999px;position:relative}
 .vertext{display:block;font-size:28px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .updatebtn{min-height:44px;border:0;border-radius:999px;background:var(--card);color:var(--blue);padding:0 14px;font-size:16px;font-weight:600;flex:none;white-space:nowrap}
 input,select,textarea,button{scroll-margin-top:calc(var(--headh) + 10px)}
@@ -177,7 +176,7 @@ input.priceinput{width:84px;min-height:44px;text-align:right;padding:6px 8px;bor
 .histfold{margin-top:14px}
 .histfold summary{font-size:16px;font-weight:700;color:var(--muted);padding:8px 2px;cursor:pointer;list-style:none}
 .histfold summary::-webkit-details-marker{display:none}
-.histfold summary::after{content:" ›";color:var(--muted)}
+.histfold summary::after{content:" ›";color:var(--blue);font-size:28px;font-weight:700;line-height:1;vertical-align:-5px}
 .histfold[open] summary::after{content:" ⌄"}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;display:flex;justify-content:center;pointer-events:none}
 .toastmsg{background:var(--text);color:var(--bg);border-radius:999px;padding:10px 18px;font-size:16px;font-weight:600;box-shadow:var(--shadow);max-width:520px;text-align:center}
@@ -194,7 +193,7 @@ input.priceinput{width:84px;min-height:44px;text-align:right;padding:6px 8px;bor
 .todaybadge{display:inline-block;background:var(--red-fill);color:#fff;border-radius:999px;font-size:16px;font-weight:700;padding:0 6px;margin-left:5px;vertical-align:2px}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .calhead h2{flex:1;text-align:center;margin:0;font-size:18px}
-.calnav{width:44px;height:44px;border:0;border-radius:999px;background:var(--soft);color:var(--blue);font-size:20px;padding:0;flex:none}
+.calnav{width:44px;height:44px;border:0;border-radius:999px;background:var(--soft);color:var(--blue);font-size:28px;font-weight:700;line-height:1;padding:0;flex:none}
 .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .caldow{text-align:center;font-size:16px;font-weight:700;color:var(--muted);padding:4px 0}
 .caldow.sun{color:var(--red)}
@@ -266,7 +265,7 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.7";
+const APP_VERSION="v1.9.8";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -1996,11 +1995,11 @@ function saveManualBalances(){
 /* ===== v1.9.3 監査室＋自動更新（MY LIFE v10.40.352と共通基準） =====
    基準指紋はMY LIFEのAUDIT_CRITERIAをそのまま埋め込み、想定指紋と照合する。
    件数・Lint基準はアプリ固有のため買い物メモ側で別に持つ（共通部分 contrast/tap/font/cardGap は同一値）。 */
-const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIcon:3,tapMin:44,fontMin:16,cardGapMin:7.5,cardGapMax:32,lint:Object.freeze({cssColor:124,important:61,inline:37,zIndex:47,fixedAbsolute:49}),counts:Object.freeze({money:10,real:53,mechScreens:111,tutorial:21,realPatterns:264})});
-const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="73c62b80-278"; /* MY LIFE現行指紋へ追随（旧0a640bae-278）。埋め込み基準はMY LIFE現行値（Lint124/61/37/47/49・機械111画面・現実264件）で、緩める変更ではない。件数・Lint基準はアプリ固有のまま */
+const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIcon:3,tapMin:44,fontMin:16,cardGapMin:7.5,cardGapMax:32,lint:Object.freeze({cssColor:122,important:57,inline:37,zIndex:47,fixedAbsolute:49}),counts:Object.freeze({money:10,real:53,mechScreens:114,tutorial:21,realPatterns:264})});
+const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="acba871e-278"; /* MY LIFE現行指紋へ追随（旧73c62b80-278）。埋め込み基準はMY LIFE現行値（Lint122/57/37/47/49・機械114画面・現実264件）で、緩める変更ではない。件数・Lint基準はアプリ固有のまま */
 function auditCriteriaFingerprint(c){const t=JSON.stringify(c||AUDIT_CRITERIA);let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")+"-"+t.length}
 const SHO_AUDIT_LINT=Object.freeze({important:1,inline:35,cssColor:33});
-const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:29});
+const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:30});
 function auditHTML(){
  const last=__auditLastText||(()=>{try{return localStorage.getItem(KEY+"-audit-last-text")||""}catch(e){return""}})();
  return '<div class="pagehead"><span><button type="button" class="pillbtn" onclick="goView(\'list\')">‹ 戻る</button></span>'
@@ -2161,9 +2160,11 @@ function auditCheckScreen(name,results){
      const oy=Math.min(r.bottom,x.r.bottom)-Math.max(r.top,x.r.top);
      if(ox>4&&oy>4)fails.push("ヘッダー文字がボタンに隠れる "+auditLabel(el)+" / "+auditLabel(x.el))}}
    const cap=hd.querySelector(".headbtns");
-   if(cap){const cs=getComputedStyle(cap);const rad=parseFloat(cs.borderTopLeftRadius)||0;
-    if(rad<22)fails.push("ヘッダーカプセル角丸が小さい "+rad+"px");
-    if(cs.backgroundColor==="transparent"||cs.backgroundColor==="rgba(0, 0, 0, 0)")fails.push("ヘッダーカプセル背景なし")}
+   if(cap){const cs=getComputedStyle(cap);
+    if(cs.columnGap!=="8px")fails.push("ヘッダーボタン分離gapが8pxでない "+cs.columnGap);
+    for(const x of hb){const bs=getComputedStyle(x.el);const rad=parseFloat(bs.borderTopLeftRadius)||0;
+     if(rad<22)fails.push("ヘッダーボタン角丸が小さい "+auditLabel(x.el)+" "+rad+"px");
+     if(bs.backgroundColor==="transparent"||bs.backgroundColor==="rgba(0, 0, 0, 0)")fails.push("ヘッダーボタン背景なし "+auditLabel(x.el))}}
    for(let i=0;i<hb.length;i++)for(let j=i+1;j<hb.length;j++){
     const a=hb[i].r,b=hb[j].r;
     const ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
@@ -2266,11 +2267,12 @@ async function runShoAudit(){
    !!document.getElementById("auditProgress")&&styleText.includes(".audit-progress-fill")
    &&source.includes("自動監査フル開始")&&source.includes("結果コピー"),"バー実体＋開始/コピーボタンあり");
   sadd("共通 ヘッダーは日付なし・版は短く・スリムなカプセル",
-   styleText.includes(".headbtns{display:flex;gap:0;align-items:center;margin-left:auto;flex:none;background:var(--card);border-radius:999px;padding:3px}")
-   &&styleText.includes(".headbtns button+button::before")
+   styleText.includes(".headbtns{display:flex;gap:8px;align-items:center;margin-left:auto;flex:none;background:transparent;border-radius:0;padding:0}")
+   &&!styleText.includes(".headbtns button+button::before")
    &&source.includes("class=\"headsub\">'+esc(shortVersion())+\"")
    &&!source.includes("headsub\">'+esc(dateLabel")
    &&/^v[0-9]+\.[0-9]+$/.test(shortVersion()),"日付なし・"+shortVersion()+"・区切り線付きカプセル");
+  sadd("共通 シェブロン統一28px青太字",styleText.includes('.histfold summary::after{content:" ›";color:var(--blue);font-size:28px;font-weight:700')&&styleText.includes(".calnav{width:44px;height:44px;border:0;border-radius:999px;background:var(--soft);color:var(--blue);font-size:28px;font-weight:700;line-height:1"),"MY LIFE・smokeと共通");
   sections.push({title:"静的検査",rows:stat});
 
   /* テスト用データへ差し替え（本物は最後に復元） */
