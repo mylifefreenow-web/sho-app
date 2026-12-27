@@ -258,14 +258,15 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 <div class="audit-progress" id="auditProgress" role="progressbar" aria-label="監査の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="audit-progress-label" id="auditProgressLabel">監査中…</span><div class="audit-progress-track"><div class="audit-progress-fill" id="auditProgressFill"></div></div></div>
 <script>
 "use strict";
-/* 買い物メモ v1.9.6 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.9.7 — 単一ファイル / データはlocalStorageに保存。
+   v1.9.7: 想定指紋をMY LIFE現行の73c62b80-278へ追随（旧0a640bae-278）。埋め込みの共通基準もMY LIFE現行値へ更新し、件数・Lint基準は買い物メモ固有のまま。基準を緩める変更ではない。
    v1.9.6: ヘッダー整理（日付を削除し版は短く表示、更新/設定/監査を1つのスリムなカプセルに）。
    v1.9.4: 3アプリ共通スタイルへ統一（配色表記・ヘッダー縦伸び防止・更新表示文言・監査の進み具合バー・共通スタイル判定追加）。
    v1.9.3: iPhone純正UI化（薄グレー背景・白カード・枠線なし・青は文字色・緑はトグルのみ・赤は削除/警告のみ）。
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.6";
+const APP_VERSION="v1.9.7";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -1995,8 +1996,8 @@ function saveManualBalances(){
 /* ===== v1.9.3 監査室＋自動更新（MY LIFE v10.40.352と共通基準） =====
    基準指紋はMY LIFEのAUDIT_CRITERIAをそのまま埋め込み、想定指紋と照合する。
    件数・Lint基準はアプリ固有のため買い物メモ側で別に持つ（共通部分 contrast/tap/font/cardGap は同一値）。 */
-const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIcon:3,tapMin:44,fontMin:16,cardGapMin:7.5,cardGapMax:32,lint:Object.freeze({cssColor:143,important:100,inline:41,zIndex:61,fixedAbsolute:58}),counts:Object.freeze({money:10,real:53,mechScreens:89,tutorial:21,realPatterns:257})});
-const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="0a640bae-278";
+const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIcon:3,tapMin:44,fontMin:16,cardGapMin:7.5,cardGapMax:32,lint:Object.freeze({cssColor:124,important:61,inline:37,zIndex:47,fixedAbsolute:49}),counts:Object.freeze({money:10,real:53,mechScreens:111,tutorial:21,realPatterns:264})});
+const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="73c62b80-278"; /* MY LIFE現行指紋へ追随（旧0a640bae-278）。埋め込み基準はMY LIFE現行値（Lint124/61/37/47/49・機械111画面・現実264件）で、緩める変更ではない。件数・Lint基準はアプリ固有のまま */
 function auditCriteriaFingerprint(c){const t=JSON.stringify(c||AUDIT_CRITERIA);let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")+"-"+t.length}
 const SHO_AUDIT_LINT=Object.freeze({important:1,inline:35,cssColor:33});
 const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:29});
