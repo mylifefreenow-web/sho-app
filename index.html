@@ -157,6 +157,12 @@ input.priceinput{width:84px;min-height:44px;text-align:right;padding:6px 8px;bor
 .pagehead h1{font-size:20px;margin:0;text-align:center;white-space:nowrap}
 .card{background:var(--card);border-radius:16px;padding:16px;margin-top:12px}
 .histcard{margin-top:8px;padding:4px 12px;display:flex;align-items:center;gap:8px}
+.swipe-wrap{display:grid;overflow:hidden;border-radius:14px}
+.swipe-actions{grid-area:1/1;justify-self:end;display:flex;gap:6px;padding:4px;box-sizing:border-box}
+.swipe-act{width:76px;min-height:44px;border:0;border-radius:14px;color:var(--card);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.swipe-act.gray{background:var(--muted)}.swipe-act.red{background:var(--red-fill)}
+.swipe-front{grid-area:1/1;position:relative;transition:transform .18s;background:var(--card)}
+.swipe-front.swipe-open{transform:translateX(-164px)}
 .card h2{font-size:17px;margin:0 0 8px}
 .card p{margin:0 0 8px}
 .muted{color:var(--muted);font-size:16px}
@@ -257,7 +263,8 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 <div class="audit-progress" id="auditProgress" role="progressbar" aria-label="監査の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="audit-progress-label" id="auditProgressLabel">監査中…</span><div class="audit-progress-track"><div class="audit-progress-fill" id="auditProgressFill"></div></div></div>
 <script>
 "use strict";
-/* 買い物メモ v1.9.7 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.9.9: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
+   v1.9.7 — 単一ファイル / データはlocalStorageに保存。
    v1.9.7: 想定指紋をMY LIFE現行の73c62b80-278へ追随（旧0a640bae-278）。埋め込みの共通基準もMY LIFE現行値へ更新し、件数・Lint基準は買い物メモ固有のまま。基準を緩める変更ではない。
    v1.9.6: ヘッダー整理（日付を削除し版は短く表示、更新/設定/監査を1つのスリムなカプセルに）。
    v1.9.4: 3アプリ共通スタイルへ統一（配色表記・ヘッダー縦伸び防止・更新表示文言・監査の進み具合バー・共通スタイル判定追加）。
@@ -265,7 +272,7 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.8";
+const APP_VERSION="v1.9.9";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -711,7 +718,9 @@ function budgetHTML(){
 }
 function rowHTML(i){
  const editing=ui.editingId===i.id;
- let h='<div class="row'+(i.checked?" checked":"")+'" data-row-id="'+esc(i.id)+'">';
+ const swipeKey="item:"+i.id;
+ let h='<div class="swipe-wrap"><div class="swipe-actions"><button type="button" class="swipe-act gray" aria-label="詳細を開く" onclick="ui.swipeOpenKey=null;openDetail(\''+i.id+'\')">詳細</button><button type="button" class="swipe-act red" aria-label="削除する" onclick="ui.swipeOpenKey=null;deleteItem(\''+i.id+'\')">削除</button></div>'
+ +'<div class="row swipe-front'+(ui.swipeOpenKey===swipeKey?" swipe-open":"")+(i.checked?" checked":"")+'" data-row-id="'+esc(i.id)+'" ontouchstart="swipeStart(event)" ontouchmove="swipeMove(event)" ontouchend="swipeEnd(event,\''+swipeKey+'\')" ontouchcancel="swipeCancel()">';
  h+='<button type="button" class="checkbox" aria-label="'+esc(i.name||"項目")+'をチェック" aria-pressed="'+(!!i.checked)+'" onclick="toggleCheck(\''+i.id+'\')">'+(i.checked?"✓":"")+"</button>";
  if(editing){
   h+='<div class="namewrap"><input class="nameinput" id="name-'+i.id+'" type="text" value="'+esc(i.name)
@@ -732,7 +741,7 @@ function rowHTML(i){
    +'<span class="yen">円</span></span>';
  h+='<button type="button" class="draghandle" aria-label="並び替え" data-drag-id="'+i.id+'">☰</button>';
  h+='<button type="button" class="minusbtn" aria-label="'+esc(i.name||"項目")+'を削除" onclick="deleteItem(\''+i.id+'\')">−</button>';
- return h+"</div>";
+ return h+"</div></div>";
 }
 function listHTML(){
  const items=state.items.filter(i=>i.cat===ui.cat);
@@ -930,6 +939,11 @@ function onDateChange(el){
  if(!isValidDate(el.value)){toast("購入日が正しくありません",true);render();return}
  commit(s=>{s.date=el.value});
 }
+let swipeStartPos=null;
+function swipeStart(ev){const t=ev.touches&&ev.touches[0];if(t)swipeStartPos={x:t.clientX,y:t.clientY,el:ev.currentTarget}}
+function swipeMove(ev){const st=swipeStartPos,t=ev.touches&&ev.touches[0];if(!st||!t||!st.el)return;const dx=t.clientX-st.x,dy=t.clientY-st.y;if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)){st.el.style.transition="none";st.el.style.transform="translateX("+Math.max(-164,Math.min(0,dx))+"px)"}}
+function swipeEnd(ev,key){const st=swipeStartPos;swipeStartPos=null;const t=ev.changedTouches&&ev.changedTouches[0];if(!st||!t)return;if(st.el){st.el.style.transition="";st.el.style.transform=""}if(t.clientX-st.x<-56&&Math.abs(t.clientY-st.y)<50){ui.swipeOpenKey=key;render()}}
+function swipeCancel(){const st=swipeStartPos;swipeStartPos=null;if(st&&st.el){st.el.style.transition="";st.el.style.transform=""}}
 function deleteItem(id){
  const i=state.items.find(x=>x.id===id);if(!i)return;
  showDialog({
@@ -1608,7 +1622,9 @@ function historyHTML(){
   const amt=palette
    ?'<span style="color:var(--muted);font-size:16px;font-weight:600">直近 </span>'+yen(item.unitPrice)
    :yen(item.amount);
-  return '<div class="card histcard'+(inList?" inlist":"")+'">'
+  const swipeKey="hist:"+item.id;
+  return '<div class="swipe-wrap"><div class="swipe-actions"><button type="button" class="swipe-act gray" aria-label="リストへ入れる" onclick="ui.swipeOpenKey=null;reAddHistory(\''+item.id+'\')">再追加</button><button type="button" class="swipe-act red" aria-label="履歴から削除" onclick="ui.swipeOpenKey=null;deleteHistoryItem(\''+item.id+'\')">削除</button></div>'
+   +'<div class="card histcard swipe-front'+(ui.swipeOpenKey===swipeKey?" swipe-open":"")+(inList?" inlist":"")+'" ontouchstart="swipeStart(event)" ontouchmove="swipeMove(event)" ontouchend="swipeEnd(event,\''+swipeKey+'\')" ontouchcancel="swipeCancel()">'
    +'<button type="button" class="checkbox'+(ui.histChecked[item.id]?" on":"")+'" aria-label="'+esc(item.name)+'を選ぶ" aria-pressed="'+!!ui.histChecked[item.id]+'" onclick="toggleHistCheck(\''+item.id+'\')">'+(ui.histChecked[item.id]?"✓":"")+"</button>"
    +'<button type="button" class="histrow" style="flex:1" onclick="reAddHistory(\''+item.id+'\')" aria-label="'+esc(item.name)+(inList?"はリストに入っています":"をリストへ入れる")+'">'
    +'<span class="histmain"><span class="histname">'+esc(item.name)
@@ -1617,7 +1633,7 @@ function historyHTML(){
    +(count>1?'<span class="countbadge">'+count+"回買った</span>":"")+"</span>"
    +'<span class="histsub">'+sub+"</span></span>"
    +'<span class="histamt">'+amt+"</span></button>"
-   +'<button type="button" class="minusbtn" aria-label="'+esc(item.name)+'を履歴から削除" onclick="deleteHistoryItem(\''+item.id+'\')">−</button></div>';
+   +'<button type="button" class="minusbtn" aria-label="'+esc(item.name)+'を履歴から削除" onclick="deleteHistoryItem(\''+item.id+'\')">−</button></div></div>';
  };
  if(!list.length){
   h+='<div class="card"><p class="muted">この条件の購入履歴はありません。</p></div>';
@@ -1999,7 +2015,7 @@ const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIco
 const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="acba871e-278"; /* MY LIFE現行指紋へ追随（旧73c62b80-278）。埋め込み基準はMY LIFE現行値（Lint122/57/37/47/49・機械114画面・現実264件）で、緩める変更ではない。件数・Lint基準はアプリ固有のまま */
 function auditCriteriaFingerprint(c){const t=JSON.stringify(c||AUDIT_CRITERIA);let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")+"-"+t.length}
 const SHO_AUDIT_LINT=Object.freeze({important:1,inline:35,cssColor:33});
-const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:30});
+const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:31});
 function auditHTML(){
  const last=__auditLastText||(()=>{try{return localStorage.getItem(KEY+"-audit-last-text")||""}catch(e){return""}})();
  return '<div class="pagehead"><span><button type="button" class="pillbtn" onclick="goView(\'list\')">‹ 戻る</button></span>'
@@ -2273,6 +2289,7 @@ async function runShoAudit(){
    &&!source.includes("headsub\">'+esc(dateLabel")
    &&/^v[0-9]+\.[0-9]+$/.test(shortVersion()),"日付なし・"+shortVersion()+"・区切り線付きカプセル");
   sadd("共通 シェブロン統一28px青太字",styleText.includes('.histfold summary::after{content:" ›";color:var(--blue);font-size:28px;font-weight:700')&&styleText.includes(".calnav{width:44px;height:44px;border:0;border-radius:999px;background:var(--soft);color:var(--blue);font-size:28px;font-weight:700;line-height:1"),"MY LIFE・smokeと共通");
+  sadd("共通 左スワイプ操作（灰色/赤ボタン）",styleText.includes(".swipe-act.red{background:var(--red-fill)}")&&styleText.includes(".swipe-act.gray{background:var(--muted)}")&&source.includes("swipeOpenKey"),"MY LIFE・smokeと共通、削除は確認付き");
   sections.push({title:"静的検査",rows:stat});
 
   /* テスト用データへ差し替え（本物は最後に復元） */
