@@ -30,10 +30,11 @@ header.top{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--headb
 .headinner{max-width:528px;margin:0 auto}
 .verrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}
 .headtitle{min-width:0}
-.headsub{display:block;font-size:16px;font-weight:600;color:var(--muted);white-space:nowrap}
-.headbtns{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none}
-.headbtns button{white-space:nowrap;height:44px;min-height:44px;font-size:16px;padding:0 10px}
-.vertext{display:block;font-size:28px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden}
+.headsub{display:block;font-size:16px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.headbtns{display:flex;gap:0;align-items:center;margin-left:auto;flex:none;background:var(--card);border-radius:999px;padding:3px}
+.headbtns button{white-space:nowrap;height:44px;min-height:44px;min-width:44px;font-size:16px;font-weight:600;padding:0 5px;background:transparent;border-radius:999px;position:relative}
+.headbtns button+button::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--line)}
+.vertext{display:block;font-size:28px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .updatebtn{min-height:44px;border:0;border-radius:999px;background:var(--card);color:var(--blue);padding:0 14px;font-size:16px;font-weight:600;flex:none;white-space:nowrap}
 input,select,textarea,button{scroll-margin-top:calc(var(--headh) + 10px)}
 .headrow{display:flex;align-items:center;gap:8px;margin-top:6px}
@@ -257,13 +258,15 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 <div class="audit-progress" id="auditProgress" role="progressbar" aria-label="監査の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="audit-progress-label" id="auditProgressLabel">監査中…</span><div class="audit-progress-track"><div class="audit-progress-fill" id="auditProgressFill"></div></div></div>
 <script>
 "use strict";
-/* 買い物メモ v1.9.5 — 単一ファイル / データはlocalStorageに保存。
+/* 買い物メモ v1.9.6 — 単一ファイル / データはlocalStorageに保存。
+   v1.9.6: ヘッダー整理（日付を削除し版は短く表示、更新/設定/監査を1つのスリムなカプセルに）。
    v1.9.4: 3アプリ共通スタイルへ統一（配色表記・ヘッダー縦伸び防止・更新表示文言・監査の進み具合バー・共通スタイル判定追加）。
    v1.9.3: iPhone純正UI化（薄グレー背景・白カード・枠線なし・青は文字色・緑はトグルのみ・赤は削除/警告のみ）。
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.5";
+const APP_VERSION="v1.9.6";
+function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
 const QUEUE_KEY="shopping-memo-v1-mylife-queue";
@@ -736,7 +739,7 @@ function listHTML(){
  const anyItems=state.items.length>0;
  const t=totals();
  let h='<header class="top"><div class="headinner">'
-  +'<div class="verrow"><div class="headtitle"><span class="vertext">買い物メモ</span><span class="headsub">'+esc(dateLabel(todayStr()))+" ・ "+APP_VERSION+"</span></div>"
+  +'<div class="verrow"><div class="headtitle"><span class="vertext">買い物メモ</span><span class="headsub">'+esc(shortVersion())+"</span></div>"
   +'<span class="headbtns">'
   +'<button type="button" class="updatebtn" onclick="updateApp(this)">更新</button>'
   +'<button type="button" class="pillbtn" aria-label="設定とバックアップ" onclick="goView(\'settings\')">設定</button>'
@@ -1996,7 +1999,7 @@ const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIco
 const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="0a640bae-278";
 function auditCriteriaFingerprint(c){const t=JSON.stringify(c||AUDIT_CRITERIA);let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")+"-"+t.length}
 const SHO_AUDIT_LINT=Object.freeze({important:1,inline:35,cssColor:33});
-const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:28});
+const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:29});
 function auditHTML(){
  const last=__auditLastText||(()=>{try{return localStorage.getItem(KEY+"-audit-last-text")||""}catch(e){return""}})();
  return '<div class="pagehead"><span><button type="button" class="pillbtn" onclick="goView(\'list\')">‹ 戻る</button></span>'
@@ -2149,6 +2152,17 @@ function auditCheckScreen(name,results){
    const hr=hd.getBoundingClientRect();
    if(hr.height>260)fails.push("ヘッダー縦伸び "+Math.round(hr.height)+"px");
    const hb=[...hd.querySelectorAll("button")].map(el=>({el,r:el.getBoundingClientRect()})).filter(x=>x.r.width>0);
+   const vt=hd.querySelector(".vertext"),hs=hd.querySelector(".headsub");
+   if(vt&&vt.scrollWidth>vt.clientWidth+1)fails.push("ヘッダータイトル切れ "+vt.scrollWidth+">"+vt.clientWidth);
+   if(hs&&!/^v[0-9]+\.[0-9]+$/.test((hs.textContent||"").trim()))fails.push("ヘッダー版が短い形でない「"+(hs.textContent||"").trim()+"」");
+   for(const el of [vt,hs]){if(!el)continue;const r=el.getBoundingClientRect();if(r.width<=0)continue;
+    for(const x of hb){const ox=Math.min(r.right,x.r.right)-Math.max(r.left,x.r.left);
+     const oy=Math.min(r.bottom,x.r.bottom)-Math.max(r.top,x.r.top);
+     if(ox>4&&oy>4)fails.push("ヘッダー文字がボタンに隠れる "+auditLabel(el)+" / "+auditLabel(x.el))}}
+   const cap=hd.querySelector(".headbtns");
+   if(cap){const cs=getComputedStyle(cap);const rad=parseFloat(cs.borderTopLeftRadius)||0;
+    if(rad<22)fails.push("ヘッダーカプセル角丸が小さい "+rad+"px");
+    if(cs.backgroundColor==="transparent"||cs.backgroundColor==="rgba(0, 0, 0, 0)")fails.push("ヘッダーカプセル背景なし")}
    for(let i=0;i<hb.length;i++)for(let j=i+1;j<hb.length;j++){
     const a=hb[i].r,b=hb[j].r;
     const ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
@@ -2220,7 +2234,7 @@ async function runShoAudit(){
   sadd("ヘッダー監査ボタンは1つだけ",(source.match(/>監査<\/button>/g)||[]).length===1&&source.includes('class="headbtns"'),"入口"+(source.match(/>監査<\/button>/g)||[]).length+"件");
   sadd("枠線なし・青は文字色",styleText.includes(".pillbtn{min-height:44px;border:0")&&styleText.includes(".btn.primary{background:var(--soft);color:var(--blue)"),"ピル枠線なし・主ボタン薄グレー＋青文字");
   sadd("緑はトグルのみ",!styleText.includes("green-fill")&&(styleText.match(/background:var\(--green\)/g)||[]).length===2,"緑塗りはスイッチだけ");
-  sadd("ヘッダーボタン折り返し防止",styleText.includes(".headbtns button{white-space:nowrap;height:44px")&&styleText.includes(".vertext{display:block;font-size:28px"),"タイトル28px・ボタン横書き固定");
+  sadd("ヘッダーボタン折り返し防止",styleText.includes(".headbtns button{white-space:nowrap;height:44px;min-height:44px;min-width:44px")&&styleText.includes(".vertext{display:block;font-size:28px"),"タイトル28px・ボタン横書き固定44px");
   sadd("共通 配色（背景/カード/文字/青/赤/緑・昼夜）",
    ["--bg:#f2f2f7","--card:#ffffff","--text:#000000","--bg:#000000","--card:#1c1c1e","--text:#ffffff",
     "--blue:#0062cc","--blue:#409cff","--red:#d70015","--red:#ff6961","--green:#34c759","--green:#30d158"]
@@ -2232,7 +2246,7 @@ async function runShoAudit(){
    &&styleText.includes(".sheet::before")&&styleText.includes("width:36px;height:5px"),"カード16px・シート20px・掴みバーあり");
   sadd("共通 ヘッダー縦伸び防止・ボタン44px/16px",
    styleText.includes(".verrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:nowrap}")
-   &&styleText.includes(".headbtns button{white-space:nowrap;height:44px;min-height:44px;font-size:16px")
+   &&styleText.includes(".headbtns button{white-space:nowrap;height:44px;min-height:44px;min-width:44px;font-size:16px")
    &&styleText.includes(".vertext{display:block;font-size:28px;font-weight:700")
    &&!styleText.includes(".vertext{font-size:24px}"),"タイトル28px太字・ボタン横書き固定44px");
   sadd("共通 チェック丸・選択チップ・カレンダー選択日は青塗り",
@@ -2250,6 +2264,12 @@ async function runShoAudit(){
   sadd("共通 監査室の進み具合バー・主副ボタン",
    !!document.getElementById("auditProgress")&&styleText.includes(".audit-progress-fill")
    &&source.includes("自動監査フル開始")&&source.includes("結果コピー"),"バー実体＋開始/コピーボタンあり");
+  sadd("共通 ヘッダーは日付なし・版は短く・スリムなカプセル",
+   styleText.includes(".headbtns{display:flex;gap:0;align-items:center;margin-left:auto;flex:none;background:var(--card);border-radius:999px;padding:3px}")
+   &&styleText.includes(".headbtns button+button::before")
+   &&source.includes("class=\"headsub\">'+esc(shortVersion())+\"")
+   &&!source.includes("headsub\">'+esc(dateLabel")
+   &&/^v[0-9]+\.[0-9]+$/.test(shortVersion()),"日付なし・"+shortVersion()+"・区切り線付きカプセル");
   sections.push({title:"静的検査",rows:stat});
 
   /* テスト用データへ差し替え（本物は最後に復元） */
