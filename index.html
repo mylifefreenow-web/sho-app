@@ -161,7 +161,7 @@ input.priceinput{width:84px;min-height:44px;text-align:right;padding:6px 8px;bor
 .swipe-actions{grid-area:1/1;justify-self:end;display:flex;gap:6px;padding:4px;box-sizing:border-box}
 .swipe-act{width:76px;min-height:44px;border:0;border-radius:14px;color:var(--card);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .swipe-act.gray{background:var(--muted)}.swipe-act.red{background:var(--red-fill)}
-.swipe-front{grid-area:1/1;position:relative;transition:transform .18s;background:var(--card)}
+.swipe-front{grid-area:1/1;position:relative;transition:transform .3s cubic-bezier(.22,1,.36,1);background:var(--card);will-change:transform}
 .swipe-front.swipe-open{transform:translateX(-164px)}
 .card h2{font-size:17px;margin:0 0 8px}
 .card p{margin:0 0 8px}
@@ -263,7 +263,7 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 <div class="audit-progress" id="auditProgress" role="progressbar" aria-label="監査の進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="audit-progress-label" id="auditProgressLabel">監査中…</span><div class="audit-progress-track"><div class="audit-progress-fill" id="auditProgressFill"></div></div></div>
 <script>
 "use strict";
-/* 買い物メモ v1.9.9: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
+/* 買い物メモ v1.9.10: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
    v1.9.7 — 単一ファイル / データはlocalStorageに保存。
    v1.9.7: 想定指紋をMY LIFE現行の73c62b80-278へ追随（旧0a640bae-278）。埋め込みの共通基準もMY LIFE現行値へ更新し、件数・Lint基準は買い物メモ固有のまま。基準を緩める変更ではない。
    v1.9.6: ヘッダー整理（日付を削除し版は短く表示、更新/設定/監査を1つのスリムなカプセルに）。
@@ -272,7 +272,7 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.9";
+const APP_VERSION="v1.9.10";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -940,9 +940,9 @@ function onDateChange(el){
  commit(s=>{s.date=el.value});
 }
 let swipeStartPos=null;
-function swipeStart(ev){const t=ev.touches&&ev.touches[0];if(t)swipeStartPos={x:t.clientX,y:t.clientY,el:ev.currentTarget}}
-function swipeMove(ev){const st=swipeStartPos,t=ev.touches&&ev.touches[0];if(!st||!t||!st.el)return;const dx=t.clientX-st.x,dy=t.clientY-st.y;if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)){st.el.style.transition="none";st.el.style.transform="translateX("+Math.max(-164,Math.min(0,dx))+"px)"}}
-function swipeEnd(ev,key){const st=swipeStartPos;swipeStartPos=null;const t=ev.changedTouches&&ev.changedTouches[0];if(!st||!t)return;if(st.el){st.el.style.transition="";st.el.style.transform=""}if(t.clientX-st.x<-56&&Math.abs(t.clientY-st.y)<50){ui.swipeOpenKey=key;render()}}
+function swipeStart(ev){const t=ev.touches&&ev.touches[0];if(t)swipeStartPos={x:t.clientX,y:t.clientY,at:Date.now(),el:ev.currentTarget,base:ev.currentTarget&&ev.currentTarget.classList.contains("swipe-open")?-164:0}}
+function swipeMove(ev){const st=swipeStartPos,t=ev.touches&&ev.touches[0];if(!st||!t||!st.el)return;const dx=t.clientX-st.x,dy=t.clientY-st.y;if(Math.abs(dx)>4&&Math.abs(dx)>Math.abs(dy)){st.el.style.transition="none";const raw=(st.base||0)+dx;const r=raw<-164?-164+(raw+164)*.35:raw>0?raw*.45:raw;st.el.style.transform="translateX("+r+"px)"}}
+function swipeEnd(ev,key){const st=swipeStartPos;swipeStartPos=null;const t=ev.changedTouches&&ev.changedTouches[0];if(!st||!t)return;const dx=t.clientX-st.x,vel=dx/Math.max(1,Date.now()-(st.at||Date.now()));const willOpen=dx<0&&(Math.abs(dx)>=40||vel<-.35)&&Math.abs(t.clientY-st.y)<60;if(st.el){st.el.style.transition="";st.el.style.transform=willOpen?"translateX(-164px)":""}if(willOpen){ui.swipeOpenKey=key;setTimeout(render,300)}else if(st.el)setTimeout(()=>{if(st.el.isConnected)render()},300)}
 function swipeCancel(){const st=swipeStartPos;swipeStartPos=null;if(st&&st.el){st.el.style.transition="";st.el.style.transform=""}}
 function deleteItem(id){
  const i=state.items.find(x=>x.id===id);if(!i)return;
