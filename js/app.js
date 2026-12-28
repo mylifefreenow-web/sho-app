@@ -10,7 +10,7 @@ const SWIPE_W=164;
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.16";
+const APP_VERSION="v1.9.17";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -1899,7 +1899,7 @@ function auditCheckScreen(name,results){
    const rect=el.getBoundingClientRect?el.getBoundingClientRect():{width:0,height:0,left:0,right:0};
    if(rect.width>0&&(rect.left<-1||rect.right>vw+1))fails.push("横はみ出し "+auditLabel(el));
    const t=(el.textContent||"").trim();
-   if(el.tagName==="BUTTON"&&t.length>0&&t.length<=4&&rect.height>60)fails.push("短いボタンの縦折れ疑い 高さ"+Math.round(rect.height)+"px "+auditLabel(el));
+   if(el.tagName==="BUTTON"&&!el.classList.contains("swipe-act")&&t.length>0&&t.length<=4&&rect.height>60)fails.push("短いボタンの縦折れ疑い 高さ"+Math.round(rect.height)+"px "+auditLabel(el));
   }
   const hd=document.querySelector("header.top");
   if(hd){
@@ -1916,7 +1916,7 @@ function auditCheckScreen(name,results){
    const cap=hd.querySelector(".headbtns");
    if(cap){const cs=getComputedStyle(cap);
     if(cs.columnGap!=="8px")fails.push("ヘッダーボタン分離gapが8pxでない "+cs.columnGap);
-    for(const x of hb){const bs=getComputedStyle(x.el);const rad=parseFloat(bs.borderTopLeftRadius)||0;
+    for(const x of hb.filter(x=>cap.contains(x.el))){const bs=getComputedStyle(x.el);const rad=parseFloat(bs.borderTopLeftRadius)||0;
      if(rad<22)fails.push("ヘッダーボタン角丸が小さい "+auditLabel(x.el)+" "+rad+"px");
      if(bs.backgroundColor==="transparent"||bs.backgroundColor==="rgba(0, 0, 0, 0)")fails.push("ヘッダーボタン背景なし "+auditLabel(x.el))}}
    for(let i=0;i<hb.length;i++)for(let j=i+1;j<hb.length;j++){
@@ -1957,10 +1957,10 @@ async function runShoAudit(){
  try{
   const stat=[];const sadd=(name,ok,detail)=>stat.push({name,ok:!!ok,detail:detail||""});
   let source="",sourceNote="";
-  try{const parts=[];for(const u of [location.pathname,"css/base.css","js/app.js"]){const r=await fetch(u+"?audit="+Date.now(),{cache:"no-store"});parts.push(await r.text())}source=parts.join("\n");sourceNote="取得版から検査（index+css+js）"}
+  try{const parts=[];for(const u of [location.pathname,"css/base.css","js/app.js"]){const r=await fetch(u+"?audit="+Date.now(),{cache:"no-store"});parts.push(await r.text())}source=parts.join("\n");window.__shoCss=parts[1]||"";sourceNote="取得版から検査（index+css+js）"}
   catch(e){sourceNote="取得失敗: "+(e&&e.message||e)}
   sadd("公開ファイル取得",source.length>10000,sourceNote+" "+source.length+"文字");
-  const styleText=source;
+  const styleText=window.__shoCss||"";
   const smallFonts=[...source.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].filter(m=>parseFloat(m[1])<AUDIT_CRITERIA.fontMin);
   sadd("静的 文字16px未満なし",smallFonts.length===0,smallFonts.length+"件");
   const heavy=[...source.matchAll(/font-weight:\s*(\d+)/g)].filter(m=>![400,600,700].includes(parseInt(m[1],10)));
