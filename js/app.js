@@ -10,7 +10,7 @@ const SWIPE_W=164;
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.12";
+const APP_VERSION="v1.9.16";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -1957,10 +1957,10 @@ async function runShoAudit(){
  try{
   const stat=[];const sadd=(name,ok,detail)=>stat.push({name,ok:!!ok,detail:detail||""});
   let source="",sourceNote="";
-  try{const r=await fetch(location.pathname+"?audit="+Date.now(),{cache:"no-store"});source=await r.text();sourceNote="取得版から検査"}
+  try{const parts=[];for(const u of [location.pathname,"css/base.css","js/app.js"]){const r=await fetch(u+"?audit="+Date.now(),{cache:"no-store"});parts.push(await r.text())}source=parts.join("\n");sourceNote="取得版から検査（index+css+js）"}
   catch(e){sourceNote="取得失敗: "+(e&&e.message||e)}
   sadd("公開ファイル取得",source.length>10000,sourceNote+" "+source.length+"文字");
-  const styleText=source?[...source.matchAll(/<style>([\s\S]*?)<\/style>/g)].map(m=>m[1]).join("\n"):"";
+  const styleText=source;
   const smallFonts=[...source.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].filter(m=>parseFloat(m[1])<AUDIT_CRITERIA.fontMin);
   sadd("静的 文字16px未満なし",smallFonts.length===0,smallFonts.length+"件");
   const heavy=[...source.matchAll(/font-weight:\s*(\d+)/g)].filter(m=>![400,600,700].includes(parseInt(m[1],10)));
