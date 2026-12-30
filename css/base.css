@@ -238,3 +238,5 @@ body .calday.today.selected .dnum{background:var(--blue-fill)}
 .audit-progress-label{display:block;font-size:16px;font-weight:600;color:var(--muted);white-space:nowrap}
 .audit-progress-track{height:6px;border-radius:999px;background:var(--soft);margin-top:8px;overflow:hidden}
 .audit-progress-fill{height:100%;width:0;border-radius:999px;background:var(--text)}
+.triallock{margin-top:calc(24px + env(safe-area-inset-top))}
+.triallock h1{font-size:20px;margin:0 0 8px}

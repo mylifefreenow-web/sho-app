@@ -1,7 +1,8 @@
 const SWIPE_W=164;
 
 "use strict";
-/* 買い物メモ v1.9.12: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
+/* 買い物メモ v1.9.18: 利用期間の管理を追加。期間終了時も記録データは削除・初期化しない。
+   v1.9.12: LINE風の左スワイプ操作を品目行と購入履歴に追加（灰色と赤の大きなボタン。品目は詳細/削除、履歴は再追加/削除。削除は確認付きのまま）。静的検査1件追加で件数基準30→31、基準指紋は不変。実機の感触は未確認
    v1.9.7 — 単一ファイル / データはlocalStorageに保存。
    v1.9.7: 想定指紋をMY LIFE現行の73c62b80-278へ追随（旧0a640bae-278）。埋め込みの共通基準もMY LIFE現行値へ更新し、件数・Lint基準は買い物メモ固有のまま。基準を緩める変更ではない。
    v1.9.6: ヘッダー整理（日付を削除し版は短く表示、更新/設定/監査を1つのスリムなカプセルに）。
@@ -10,7 +11,7 @@ const SWIPE_W=164;
    夜モードで白文字が乗る塗り色は濃い塗り専用色のまま、コントラスト4.5以上を維持。
    MY LIFEと同じオリジンで開くと、MY LIFEの残高を読み、家計簿へ直接送る。
    読めない場合は保留キューに保存し、画面でその旨を表示する。 */
-const APP_VERSION="v1.9.17";
+const APP_VERSION="v1.9.18";
 function shortVersion(){const p=APP_VERSION.replace(/^v/,"").split(".");return "v"+p.slice(-2).join(".")}
 let __auditRunning=false,__auditLastText="",__auditSuppressed=0;
 const KEY="shopping-memo-v1";
@@ -194,6 +195,86 @@ const LINK_KEY="shopping-memo-link-key";
 const LINK_BAL_KEY="shopping-memo-link-balances";
 const LINK_REPO="mylifefreenow-web/my-data";
 function linkKey(){try{return (localStorage.getItem(LINK_KEY)||"").trim()}catch(e){return""}}
+/* 利用期間の管理。期間終了時も記録データは削除・初期化しない。
+   例外は、接続確認が取れた連携の鍵を持つ端末だけ。 */
+const TRIAL_LOCK_DAYS=7;
+const TRIAL_LOCK_KEY=KEY+"-trial-lock";
+const LINK_VERIFIED_KEY=KEY+"-link-key-verified";
+function linkKeyDigest(v){
+ const s=String(v||"");let h1=0x811c9dc5,h2=0x01000193;
+ for(let i=0;i<s.length;i++){const ch=s.charCodeAt(i);h1=Math.imul(h1^ch,0x01000193)>>>0;h2=Math.imul(h2+ch,0x85ebca6b)>>>0}
+ return ("00000000"+h1.toString(16)).slice(-8)+("00000000"+h2.toString(16)).slice(-8)+":"+s.length;
+}
+function linkVerifiedRecord(){
+ try{const o=JSON.parse(localStorage.getItem(LINK_VERIFIED_KEY)||"null");return o&&typeof o==="object"?o:null}catch(e){return null}
+}
+function markLinkKeyVerified(){
+ const key=linkKey();if(!key)return false;
+ try{localStorage.setItem(LINK_VERIFIED_KEY,JSON.stringify({schema:1,digest:linkKeyDigest(key),verifiedAt:Date.now()}));return true}catch(e){return false}
+}
+function clearLinkKeyVerified(){
+ try{localStorage.setItem(LINK_VERIFIED_KEY,JSON.stringify({schema:1,digest:"",verifiedAt:0}))}catch(e){}
+}
+function trialOwnerDevice(){
+ const key=linkKey();if(!key)return false;
+ const rec=linkVerifiedRecord();
+ return !!(rec&&rec.digest&&rec.digest===linkKeyDigest(key));
+}
+function trialLockState(nowMs){
+ const now=Number.isFinite(Number(nowMs))?Number(nowMs):Date.now();
+ let rec=null;try{rec=JSON.parse(localStorage.getItem(TRIAL_LOCK_KEY)||"null")}catch(e){}
+ let first=rec&&Number(rec.firstSeenAt),last=rec&&Number(rec.lastSeenAt);
+ if(!Number.isFinite(first)||first<=0){first=now;last=now}
+ if(!Number.isFinite(last)||last<first)last=first;
+ const effective=Math.max(now,last);
+ const expires=first+TRIAL_LOCK_DAYS*24*60*60*1000;
+ if(!rec||rec.firstSeenAt!==first||effective-last>=60000){
+  try{localStorage.setItem(TRIAL_LOCK_KEY,JSON.stringify({schema:1,firstSeenAt:first,lastSeenAt:effective}))}catch(e){}
+ }
+ const owner=trialOwnerDevice();
+ return{owner,firstSeenAt:first,lastSeenAt:effective,expiresAt:expires,remainingMs:Math.max(0,expires-effective),locked:!owner&&effective>=expires};
+}
+function trialLockDateLabel(ms){
+ const d=new Date(ms);return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日 "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function trialLockHTML(st){
+ st=st||trialLockState();
+ return '<div class="card triallock"><h1>利用期限が終了しました</h1>'
+  +'<p class="muted">この端末では利用期間が終了したため、買い物メモを開けません。期限は'+esc(trialLockDateLabel(st.expiresAt))+'でした。</p>'
+  +'<p class="muted">記録データは削除していません。</p>'
+  +'<div class="field"><span class="lab">連携の鍵</span>'
+  +'<input type="password" id="trial-linkkey" autocomplete="off" placeholder="鍵を貼り付け"></div>'
+  +'<div class="btnrow"><button type="button" class="btn primary" onclick="trialSaveOwnerKey()">確認して開く</button>'
+  +'<button type="button" class="btn" onclick="render()">再確認</button></div></div>';
+}
+async function verifyLinkKeyConnection(){
+ const key=linkKey();if(!key)return false;
+ try{
+  const r=await fetch("https://api.github.com/repos/"+LINK_REPO,{method:"GET",
+   headers:{Authorization:"Bearer "+key,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"});
+  if(!r||!r.ok)return false;
+  const j=await r.json().catch(()=>null);
+  if(!j||j.full_name!==LINK_REPO)return false;
+  return markLinkKeyVerified();
+ }catch(e){return false}
+}
+async function trialSaveOwnerKey(){
+ const el=$("trial-linkkey");const v=el?el.value.trim():"";
+ if(v){
+  try{localStorage.setItem(LINK_KEY,v)}catch(e){centerPopup("鍵を保存できませんでした",true);return}
+  clearLinkKeyVerified();
+ }else if(!linkKey()){centerPopup("連携の鍵を入れてね",true);return}
+ const ok=await verifyLinkKeyConnection();
+ centerPopup(ok?"確認できました":"確認できませんでした",!ok);
+ render();
+ return ok;
+}
+let __trialVerifyStarted=false;
+function maybeVerifyOwnerKey(){
+ if(__trialVerifyStarted||!linkKey()||trialOwnerDevice())return;
+ __trialVerifyStarted=true;
+ verifyLinkKeyConnection().then(ok=>{if(ok)render()}).catch(()=>{});
+}
 function b64enc(text){const bytes=new TextEncoder().encode(text);let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin)}
 function b64dec(b64){const bin=atob(String(b64||"").replace(/\s/g,""));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}
 async function ghReq(path,opt){
@@ -236,20 +317,20 @@ async function fetchLinkBalances(){
 async function saveLinkKey(){
  const el=$("set-linkkey");if(!el)return;
  const v=el.value.trim();
+ const prev=linkKey();
  try{
   if(v)localStorage.setItem(LINK_KEY,v);else localStorage.removeItem(LINK_KEY);
  }catch(e){centerPopup("鍵を保存できませんでした",true);return}
+ if(v!==prev)clearLinkKeyVerified();
  centerPopup(v?"連携の鍵を保存しました":"連携の鍵を消しました");
  if(v){await testLink();fetchLinkBalances()}
  render();
 }
 async function testLink(){
- if(!linkKey()){centerPopup("先に連携の鍵を入れてね",true);return}
- try{
-  const r=await ghReq("link/queue.json");
-  if(r.ok||r.status===404)centerPopup("GitHubとつながっています");
-  else centerPopup("つながりません（"+r.status+"）\n鍵を確認してね",true);
- }catch(e){centerPopup("つながりません\n通信を確認してね",true)}
+ if(!linkKey()){centerPopup("先に連携の鍵を入れてね",true);return false}
+ const ok=await verifyLinkKeyConnection();
+ centerPopup(ok?"GitHubとつながっています":"つながりません\n鍵を確認してね",!ok);
+ return ok;
 }
 function balancesView(){
  const ml=state.mylifeLink?readMyLife():{status:"off",data:null};
@@ -541,6 +622,10 @@ function focusNoScroll(el){
 }
 function render(){
  const app=$("app");if(!app)return;
+ if(!__auditRunning){
+  const trial=trialLockState();
+  if(trial.locked){app.setAttribute("data-view","locked");app.innerHTML=trialLockHTML(trial);return}
+ }
  app.setAttribute("data-view",ui.view);
  if(ui.view==="history")app.innerHTML=historyHTML();
  else if(ui.view==="settings")app.innerHTML=settingsHTML();
@@ -1753,7 +1838,7 @@ const AUDIT_CRITERIA=Object.freeze({contrastText:4.5,contrastLarge:3,contrastIco
 const AUDIT_CRITERIA_FINGERPRINT_EXPECTED="fe0b4eb8-277"; /* MY LIFE現行指紋へ追随（旧73c62b80-278）。埋め込み基準はMY LIFE現行値（Lint98/54/34/47/49・機械114画面・現実264件）で、緩める変更ではない。件数・Lint基準はアプリ固有のまま */
 function auditCriteriaFingerprint(c){const t=JSON.stringify(c||AUDIT_CRITERIA);let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,"0")+"-"+t.length}
 const SHO_AUDIT_LINT=Object.freeze({important:1,inline:35,cssColor:33});
-const SHO_AUDIT_COUNTS=Object.freeze({real:44,mechScreens:12,static:31});
+const SHO_AUDIT_COUNTS=Object.freeze({real:53,mechScreens:12,static:35}); /* v1.9.18: 利用期間の判定追加で実動作44→53・静的31→35。基準を緩める変更ではない */
 function auditHTML(){
  const last=__auditLastText||(()=>{try{return localStorage.getItem(KEY+"-audit-last-text")||""}catch(e){return""}})();
  return '<div class="pagehead"><span><button type="button" class="pillbtn" onclick="goView(\'list\')">‹ 戻る</button></span>'
@@ -1951,7 +2036,7 @@ async function runShoAudit(){
  const sections=[];const warns=[];
  const realState=state;
  const saved={};
- [KEY,QUEUE_KEY,MYLIFE_KEY,MYLIFE_LAST_SAVED_KEY,LINK_KEY,LINK_BAL_KEY].forEach(k=>{try{saved[k]=localStorage.getItem(k)}catch(e){saved[k]=null}});
+ [KEY,QUEUE_KEY,MYLIFE_KEY,MYLIFE_LAST_SAVED_KEY,LINK_KEY,LINK_BAL_KEY,TRIAL_LOCK_KEY,LINK_VERIFIED_KEY].forEach(k=>{try{saved[k]=localStorage.getItem(k)}catch(e){saved[k]=null}});
  const realHash=auditHash(JSON.stringify(realState));
  const prevUi={...ui},prevReceipt=receipt,prevFetch=window.fetch;
  try{
@@ -2028,6 +2113,10 @@ async function runShoAudit(){
    &&/^v[0-9]+\.[0-9]+$/.test(shortVersion()),"日付なし・"+shortVersion()+"・区切り線付きカプセル");
   sadd("共通 シェブロン統一28px青太字",styleText.includes('.histfold summary::after{content:" ›";color:var(--blue);font-size:28px;font-weight:700')&&styleText.includes(".calnav{width:44px;height:44px;border:0;border-radius:999px;background:var(--soft);color:var(--blue);font-size:28px;font-weight:700;line-height:1"),"MY LIFE・smokeと共通");
   sadd("共通 左スワイプ操作（灰色/赤ボタン）",styleText.includes(".swipe-act.red{background:var(--red-fill)}")&&styleText.includes(".swipe-act.gray{background:var(--muted)}")&&source.includes("swipeOpenKey"),"MY LIFE・smokeと共通、削除は確認付き");
+  sadd("利用期間 7日・専用キー",source.includes("TRIAL_LOCK_DAYS=7")&&source.includes("TRIAL_LOCK_KEY=KEY+\"-trial-lock\""),"7日・端末内だけ");
+  sadd("利用期間 例外は確認済みの鍵だけ",source.includes("function trialOwnerDevice()")&&source.includes("rec.digest===linkKeyDigest(key)")&&source.includes("locked:!owner&&effective>=expires"),"適当な文字列では開かない");
+  sadd("利用期間 接続確認は対象リポジトリ一致",source.includes("j.full_name!==LINK_REPO")&&source.includes("markLinkKeyVerified()"),"404や別対象では確認扱いにしない");
+  sadd("利用期間 終了画面とデータ保持",source.includes("利用期限が終了しました")&&source.includes("記録データは削除していません")&&source.includes("trialLockHTML(trial)"),"画面だけ止め、データは消さない");
   sections.push({title:"静的検査",rows:stat});
 
   /* テスト用データへ差し替え（本物は最後に復元） */
@@ -2048,7 +2137,9 @@ async function runShoAudit(){
    manualBalances:{cash:"5000",paypay:"3000",gyomu:"",ecos:""},customStores:["テスト店"],mylifeLink:true
   });
   persist();
-  try{localStorage.removeItem(LINK_KEY);localStorage.removeItem(LINK_BAL_KEY);localStorage.removeItem(MYLIFE_KEY);localStorage.removeItem(QUEUE_KEY)}catch(e){}
+  try{localStorage.removeItem(LINK_KEY);localStorage.removeItem(LINK_BAL_KEY);localStorage.removeItem(MYLIFE_KEY);localStorage.removeItem(QUEUE_KEY);
+   localStorage.setItem(TRIAL_LOCK_KEY,JSON.stringify({schema:1,firstSeenAt:Date.now(),lastSeenAt:Date.now()}));
+   localStorage.removeItem(LINK_VERIFIED_KEY)}catch(e){}
 
   const mech=[];
   const screens=[
@@ -2175,7 +2266,7 @@ async function runShoAudit(){
    "items="+state.items.length+" queue="+readQueue().length);
   /* 鍵の保存・削除 */
   ui.view="settings";render();
-  window.fetch=async()=>({ok:true,status:200,json:async()=>({})});
+  window.fetch=async()=>({ok:true,status:200,json:async()=>({full_name:LINK_REPO})});
   const keyInput=document.getElementById("set-linkkey");
   if(keyInput)keyInput.value="audit-dummy-key-2";
   await saveLinkKey();
@@ -2201,6 +2292,36 @@ async function runShoAudit(){
   add("履歴 店フィルタ",filteredHistory().length===1&&filteredHistory()[0].name==="パン","");
   ui.histStore="";
   add("食品予算 今月使用額",foodBudgetUsed()===350,"used="+foodBudgetUsed());
+  /* 利用期間（期限ロック） */
+  const DAY=24*60*60*1000,now0=Date.now();
+  const setTrial=(first,last)=>{try{localStorage.setItem(TRIAL_LOCK_KEY,JSON.stringify({schema:1,firstSeenAt:first,lastSeenAt:last}))}catch(e){}};
+  try{localStorage.removeItem(LINK_KEY);localStorage.removeItem(LINK_VERIFIED_KEY)}catch(e){}
+  setTrial(now0,now0);
+  add("利用期間 初回は開ける",trialLockState(now0).locked===false&&trialLockState(now0+6*DAY).locked===false,"6日目まで開ける");
+  setTrial(now0-8*DAY,now0-8*DAY);
+  add("利用期間 7日を過ぎると止まる",trialLockState(now0).locked===true,"8日目は停止");
+  setTrial(now0-8*DAY,now0);
+  add("利用期間 時計を戻しても止まったまま",trialLockState(now0-30*DAY).locked===true,"最終確認時刻より前には戻らない");
+  const dataBeforeTrial=localStorage.getItem(KEY);
+  __auditRunning=false;ui.view="list";render();
+  const lockShown=document.getElementById("app").innerHTML.includes("利用期限が終了しました")
+   &&document.getElementById("app").innerHTML.includes("記録データは削除していません")
+   &&!!document.getElementById("trial-linkkey");
+  __auditRunning=true;
+  add("利用期間 停止画面が出てデータ不変",lockShown&&localStorage.getItem(KEY)===dataBeforeTrial&&state.items.length>=0,"画面だけ停止");
+  try{localStorage.setItem(LINK_KEY,"audit-random-string")}catch(e){}
+  add("利用期間 適当な文字列では例外にならない",trialOwnerDevice()===false&&trialLockState(now0).locked===true,"未確認の鍵は例外にしない");
+  window.fetch=async()=>({ok:false,status:404,json:async()=>({})});
+  add("利用期間 接続できない鍵は確認扱いにしない",(await verifyLinkKeyConnection())===false&&trialOwnerDevice()===false&&trialLockState(now0).locked===true,"404では開かない");
+  window.fetch=async()=>({ok:true,status:200,json:async()=>({full_name:"someone/else"})});
+  add("利用期間 別対象では確認扱いにしない",(await verifyLinkKeyConnection())===false&&trialOwnerDevice()===false,"対象一致が必要");
+  window.fetch=async()=>({ok:true,status:200,json:async()=>({full_name:LINK_REPO})});
+  add("利用期間 確認できた鍵は期限後も開ける",(await verifyLinkKeyConnection())===true&&trialOwnerDevice()===true&&trialLockState(now0).locked===false,"確認済みだけ例外");
+  try{localStorage.setItem(LINK_KEY,"audit-random-string-2")}catch(e){}
+  add("利用期間 鍵を変えると例外は外れる",trialOwnerDevice()===false&&trialLockState(now0).locked===true,"前の確認を引き継がない");
+  window.fetch=prevFetch;
+  try{localStorage.removeItem(LINK_KEY);localStorage.removeItem(LINK_VERIFIED_KEY)}catch(e){}
+  setTrial(now0,now0);
   /* 自動更新 */
   const savedNewVer=__newVer,savedStub=__reloadStub,savedCount=__reloadCount;
   __reloadStub=true;__reloadCount=0;__newVer="v9.9.9";
@@ -2331,6 +2452,7 @@ try{
  }
 }catch(e){}
 render();
+maybeVerifyOwnerKey();
 restoreDraft();
 setTimeout(()=>checkAutoUpdate(),1500);
 setTimeout(()=>fetchLinkBalances(),1500);
@@ -2346,4 +2468,5 @@ window.ShoppingMemo={APP_VERSION,KEY,QUEUE_KEY,MYLIFE_KEY,CATS,PAYMENTS,STORES,
  myLifeBalance,balancesView,writePlanToMyLife,queuePlan,readQueue,linkKey,b64enc,b64dec,
  makeBackup,validateBackup,countsOf,filteredHistory,periodRange,foodBudgetUsed,
  sendReceipt,openReceipt,render,commit,jpHolidays,holidayName,openCalendar,pickDate,
+ trialLockState,trialOwnerDevice,verifyLinkKeyConnection,TRIAL_LOCK_KEY,LINK_VERIFIED_KEY,
  centerPopup,backupFileName,restoreFromText};
